@@ -13,6 +13,19 @@ spring:
       maximum-pool-size: ${DATABASE_POOL_MAX:10}
       minimum-idle: ${DATABASE_POOL_MIN_IDLE:2}
 
+  # Gửi email báo cáo cuối ngày (SMTP). Gmail: smtp.gmail.com:587 + "mật khẩu ứng dụng" của tài khoản.
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 20000
+
   # Cấu trúc database do Flyway quản lý (src/main/resources/db/migration); Hibernate không được tự sửa bảng.
   flyway:
     enabled: true
@@ -33,6 +46,32 @@ app:
     issuer: ${JWT_ISSUER:qlbh-vang}
     access-expiration: ${JWT_ACCESS_EXPIRATION:900}    # giây
     refresh-expiration: ${JWT_REFRESH_EXPIRATION:604800}
+  ai:
+    provider: ${AI_PROVIDER:openai}                    # openai | openrouter | gemini
+    openai:
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+      api-key: ${OPENAI_API_KEY:}
+      model: ${OPENAI_MODEL:gpt-6-luna}
+      web-enabled: ${OPENAI_WEB_ENABLED:true}
+    gemini:                                            # Gemini qua lớp tương thích OpenAI của Google
+      base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta/openai}
+      api-key: ${GEMINI_API_KEY:}
+      model: ${GEMINI_MODEL:}
+      reasoning-effort: ${GEMINI_REASONING_EFFORT:low} # để trống = không gửi
+    openrouter:
+      base-url: ${OPENROUTER_BASE_URL:https://openrouter.ai/api/v1}
+      api-key: ${OPENROUTER_API_KEY:}
+      model: "${OPENROUTER_MODEL:nvidia/nemotron-3-ultra-550b-a55b:free}"
+      reasoning-effort: ${OPENROUTER_REASONING_EFFORT:none}
+      web-enabled: ${OPENROUTER_WEB_ENABLED:true}
+    ollama:
+      url: ${OLLAMA_URL:http://127.0.0.1:11434}
+      model: "${OLLAMA_MODEL:qwen3.5:4b}"
+    daily-report:
+      enabled: ${DAILY_REPORT_ENABLED:false}
+      cron: ${DAILY_REPORT_CRON:0 0 21 * * *}          # giây phút giờ ngày tháng thứ; mặc định 21:00 hằng ngày
+      recipients: ${DAILY_REPORT_RECIPIENTS:}          # email người nhận, cách nhau dấu phẩy
+      from: ${DAILY_REPORT_FROM:${MAIL_USERNAME:}}
   cors:
     # Origin của app Tauri: dev (vite), Windows (http://tauri.localhost), macOS/Linux (tauri://localhost).
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:1420,http://tauri.localhost,tauri://localhost}

@@ -2,6 +2,8 @@ import { useMemo } from "react";
 import { PackagePlus, ReceiptText, TrendingUp, Wallet } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import DataTable, { type Column } from "../../../components/ui/DataTable";
+import { useAssistantPanel } from "../../assistant/lib/AssistantPanelProvider";
+import { useBranch } from "../../branches/lib/BranchProvider";
 import ChartCard from "../../overview/components/ChartCard";
 import ColumnChart from "../../overview/components/ColumnChart";
 import EmptyChart from "../../overview/components/EmptyChart";
@@ -28,6 +30,8 @@ interface Row {
 /** Doanh thu bán hàng: tiền bán, tiền thu mua lại và chênh lệch theo từng ngày. */
 export default function RevenueReport({ branchId, period, refreshKey }: ReportProps) {
   const { t } = useTranslation();
+  const { ask } = useAssistantPanel();
+  const { selected } = useBranch();
   const state = useAsyncData(
     [] as Awaited<ReturnType<typeof fetchInvoices>>,
     () => fetchInvoices({ branchId, from: period.from, to: period.to }),
@@ -121,7 +125,27 @@ export default function RevenueReport({ branchId, period, refreshKey }: ReportPr
     .map((r) => ({ label: fmtDay(r.date), value: r.revenue, hint: t("dashboard.chart.revenue.invoices", { count: r.invoices }) }));
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-1 flex-col gap-3">
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={() =>
+            // Kỳ "Tất cả": from = null, gửi to = null luôn để AI và câu hỏi cùng nói "toàn bộ thời gian".
+            ask(
+              period.from && period.to
+                ? t("assistant.ask.revenue.prompt", {
+                    branch: selected?.name ?? t("branch.all"),
+                    range: t("assistant.ask.range", { from: fmtDate(period.from), to: fmtDate(period.to) }),
+                  })
+                : t("assistant.ask.revenue.promptAll", { branch: selected?.name ?? t("branch.all") }),
+              { report: "revenue", from: period.from, to: period.from ? period.to : null },
+            )
+          }
+          className="rounded-full border border-gold/60 bg-paper px-3 py-1.5 text-sm font-medium text-ink outline-none transition-colors hover:border-gold hover:bg-gold/10 focus-visible:ring-2 focus-visible:ring-gold/50"
+        >
+          {t("assistant.ask.revenue.button")}
+        </button>
+      </div>
       <KpiTiles
         items={[
           {
@@ -158,7 +182,7 @@ export default function RevenueReport({ branchId, period, refreshKey }: ReportPr
         )}
       </ChartCard>
 
-      <TableCard title={t("reports.revenue.table")} subtitle={t("reports.rows", { count: rows.length })} className="h-[420px]">
+      <TableCard title={t("reports.revenue.table")} subtitle={t("reports.rows", { count: rows.length })} className="min-h-[420px] flex-1">
         <DataTable
           rows={rows}
           columns={columns}

@@ -9,8 +9,9 @@ export default function TabPanel({ id, active, children }: { id: TabId; active: 
       id={panelDomId(id)}
       aria-labelledby={tabDomId(id)}
       hidden={id !== active}
-      className="min-h-0 flex-1 overflow-auto bg-ivory"
+      className={`workspace-panel relative min-h-0 flex-1 overflow-auto bg-ivory ${id === active ? "animate-content-in" : ""}`}
     >
+      <div aria-hidden="true" className="panel-loading-track pointer-events-none sticky top-0 z-30 h-0 overflow-visible"><div className="panel-loading-bar h-0.5 w-full origin-left bg-gold" /></div>
       {children}
     </main>
   );

@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { isBuilt } from "../lib/screens";
 import { getModule, MODULE_GROUPS, MODULES, type ModuleGroup, type ModuleId, type ModuleInfo } from "../../modules/lib/modules";
 
 interface FunctionsTabProps {
@@ -34,11 +35,12 @@ interface Zone {
  *
  *   III. FINANCE (4×2)                     IV. SYSTEM (5×2): declarations + tools
  *   ledger  reports cashbook cashbook      employees warehouses suppliers prices prices
- *   ledger  shift   cashbook cashbook      employees auditLog   overview  prices prices
+ *   ledger  shift   cashbook cashbook      employees overview   overview  prices prices
  *
  * Row 2 puts its heroes on the right so the four navy banners are staggered, not stacked.
  *
- * "settings" is not on the page: it opens from the gear button in the header.
+ * Titlebar tools (settings, assistant, messages, notifications, help) are not on the page: they open from their header buttons.
+ * The "admin" group (branches, payment accounts, audit log) is only in the header's apps menu.
  */
 const ZONES: Zone[] = [
   {
@@ -96,18 +98,17 @@ const ZONES: Zone[] = [
       ["employees", "tall"],
       ["warehouses", "small"],
       ["suppliers", "small"],
-      ["auditLog", "small"],
-      ["overview", "small"],
+      ["overview", "wide"],
     ],
   },
 ];
 
 /** Modules reachable elsewhere (header buttons), deliberately not placed on the page. */
-const NOT_ON_PAGE: ModuleId[] = ["settings"];
+const NOT_ON_PAGE: ModuleId[] = ["settings", "assistant", "messages", "notifications", "help"];
 
 if (import.meta.env.DEV) {
   const placed = new Set<ModuleId>([...NOT_ON_PAGE, ...ZONES.flatMap((z) => z.cards.map(([id]) => id))]);
-  const missing = MODULES.filter((m) => !placed.has(m.id)).map((m) => m.id);
+  const missing = MODULES.filter((m) => m.group !== "admin" && !placed.has(m.id)).map((m) => m.id);
   if (missing.length) console.warn("[FunctionsTab] modules not placed in any zone:", missing);
 }
 
@@ -128,7 +129,7 @@ const GROUP_LABEL = Object.fromEntries(MODULE_GROUPS.map((g) => [g.id, g.label])
 
 /** Paper card with an Art Deco double rule (outer border + inset hairline). */
 const cardBase =
-  "animate-card-in group [container-type:size] relative flex overflow-hidden rounded-md text-left outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-ivory active:scale-[0.99]";
+  "disabled:pointer-events-none disabled:opacity-50 disabled:grayscale animate-card-in group [container-type:size] relative flex overflow-hidden rounded-md text-left outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-ivory active:scale-[0.99]";
 const paperCard =
   "border border-line bg-paper shadow-[inset_0_0_0_3px_var(--color-paper),inset_0_0_0_4px_#efe6d5] hover:border-gold hover:shadow-[inset_0_0_0_3px_var(--color-paper),inset_0_0_0_4px_var(--color-gold)]";
 
@@ -225,12 +226,20 @@ function Card({
 }) {
   const { t } = useTranslation();
   const Icon = m.icon;
+  // Chưa có màn hình: thẻ xám, không bấm được, kèm nhãn "Chưa phát triển".
+  const soon = !isBuilt(m.id);
   const common = {
     type: "button" as const,
     onClick: () => onOpen(m.id),
-    title: t(m.desc),
+    disabled: soon,
+    title: soon ? `${t(m.desc)} · ${t("start.notBuilt")}` : t(m.desc),
     style: { animationDelay: `${index * 35}ms` },
   };
+  const soonBadge = soon && (
+    <span className="absolute top-2 right-2 z-10 rounded bg-stone-200 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-stone-600 uppercase">
+      {t("start.notBuilt")}
+    </span>
+  );
   const goldBar = (
     <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] origin-left scale-x-0 bg-gold transition-transform duration-300 group-hover:scale-x-100" />
   );
@@ -239,6 +248,7 @@ function Card({
     const th = HERO;
     return (
       <button {...common} className={`${cardBase} ${SPAN.hero} ${place} flex-col justify-between p-[clamp(14px,8cqh,24px)] ${th.bg} ${th.fg}`}>
+        {soonBadge}
         <Sunburst color={th.line} />
 
         <div className="relative flex items-start justify-between">
@@ -266,6 +276,7 @@ function Card({
   if (size === "tall") {
     return (
       <button {...common} className={`${cardBase} ${paperCard} ${SPAN.tall} flex-col`}>
+        {soonBadge}
         <div className="relative flex flex-1 items-center justify-center">
           <span aria-hidden className="absolute size-[min(56cqh,72cqw)] rounded-full bg-ivory" />
           <Icon className="relative size-[clamp(30px,30cqh,76px)] transition-transform duration-300 group-hover:scale-105" />
@@ -282,6 +293,7 @@ function Card({
   if (size === "wide") {
     return (
       <button {...common} className={`${cardBase} ${paperCard} ${SPAN.wide} items-center gap-4 pr-8 pl-5`}>
+        {soonBadge}
         <Icon className="size-[clamp(34px,58cqh,64px)] shrink-0 transition-transform duration-300 group-hover:scale-105" />
         <span aria-hidden className="h-[46%] w-px shrink-0 bg-line" />
         <span className="min-w-0">
@@ -299,6 +311,7 @@ function Card({
 
   return (
     <button {...common} className={`${cardBase} ${paperCard} flex-col items-center justify-center gap-[clamp(4px,6cqh,10px)] p-2`}>
+      {soonBadge}
       <Icon className="size-[clamp(26px,46cqh,54px)] transition-transform duration-300 group-hover:scale-105" />
       <span className="text-center text-[15px] leading-tight font-semibold text-ink">{t(m.label)}</span>
       {goldBar}

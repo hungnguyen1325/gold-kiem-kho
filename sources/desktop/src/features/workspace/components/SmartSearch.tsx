@@ -3,6 +3,7 @@ import { ScanSearch } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { MODULE_GROUPS, MODULES, type ModuleId, type ModuleInfo } from "../../modules/lib/modules";
 import { rankItem } from "../lib/search";
+import { isBuilt } from "../lib/screens";
 
 type Option = { kind: "slash" } | { kind: "module"; module: ModuleInfo; hits: number[] };
 interface Section {
@@ -101,6 +102,7 @@ export default function SmartSearch({ onOpen }: { onOpen: (id: ModuleId) => void
       focusFunctions();
       return;
     }
+    if (!isBuilt(o.module.id)) return; // chưa phát triển: chỉ hiện, không mở
     onOpen(o.module.id);
     setValue("");
     setOpen(false);
@@ -199,6 +201,7 @@ export default function SmartSearch({ onOpen }: { onOpen: (id: ModuleId) => void
                         id={optionId(i)}
                         role="option"
                         aria-selected={i === current}
+                        aria-disabled={o.kind === "module" && !isBuilt(o.module.id)}
                         onMouseMove={() => i !== current && setActive(i)}
                         onMouseDown={(e) => e.preventDefault()} // keep focus in the input
                         onClick={() => choose(o)}
@@ -260,15 +263,17 @@ function SlashRow({ text }: { text: string }) {
 
 function ModuleRow({ module: m, hits, showGroup }: { module: ModuleInfo; hits: number[]; showGroup?: boolean }) {
   const { t } = useTranslation();
+  const soon = !isBuilt(m.id);
   return (
     <>
-      <m.icon size={28} className="shrink-0" />
-      <span className="min-w-0 flex-1">
+      <m.icon size={28} className={`shrink-0 ${soon ? "opacity-45 grayscale" : ""}`} />
+      <span className={`min-w-0 flex-1 ${soon ? "opacity-55" : ""}`}>
         <span className="block truncate text-sm font-medium">
           <Highlight text={t(m.label)} hits={hits} />
         </span>
         <span className="block truncate text-xs text-stone-500">{t(m.desc)}</span>
       </span>
+      {soon && <span className="shrink-0 rounded bg-stone-200 px-1.5 py-0.5 text-[10px] font-semibold text-stone-600 uppercase">{t("start.notBuilt")}</span>}
       {showGroup && (
         <span className="shrink-0 text-[10px] font-medium tracking-[0.12em] text-stone-400 uppercase">{t(GROUP_LABEL[m.group])}</span>
       )}

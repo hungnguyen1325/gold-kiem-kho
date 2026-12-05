@@ -28,6 +28,10 @@ dependencies {
     implementation 'org.springframework.security:spring-security-oauth2-jose'
     implementation 'org.springframework.security:spring-security-oauth2-resource-server'
     implementation 'org.flywaydb:flyway-database-postgresql'
+    // Trợ lý AI dùng Jackson 2 (trước đây đi kèm SDK Anthropic)
+    implementation 'com.fasterxml.jackson.core:jackson-databind'
+    // Báo cáo cuối ngày: gửi email (SMTP)
+    implementation 'org.springframework.boot:spring-boot-starter-mail'
     compileOnly 'org.projectlombok:lombok'
     developmentOnly 'org.springframework.boot:spring-boot-devtools'
     runtimeOnly 'org.postgresql:postgresql'

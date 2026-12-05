@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { focusRing } from "../../../components/ui/IconButton";
 import useDismiss from "../../../components/ui/useDismiss";
 import { MODULE_GROUPS, MODULES, type ModuleId } from "../../modules/lib/modules";
+import { isBuilt } from "../lib/screens";
 
 interface AppLauncherProps {
   onOpen: (id: ModuleId) => void;
@@ -32,7 +33,7 @@ export default function AppLauncher({ onOpen, onShowAll }: AppLauncherProps) {
   // From the apps button, the first arrow key press enters the grid.
   const onGridKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!open || !["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(e.key)) return;
-    const tiles = Array.from(gridRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? []);
+    const tiles = Array.from(gridRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
     const i = tiles.indexOf(document.activeElement as HTMLButtonElement);
     e.preventDefault();
     if (i < 0) {
@@ -90,19 +91,25 @@ export default function AppLauncher({ onOpen, onShowAll }: AppLauncherProps) {
                 </h3>
                 {/* 7 per row = the largest group, so each group fits on one line when there is room. */}
                 <ul className="grid grid-cols-[repeat(auto-fill,minmax(82px,1fr))] gap-1">
-                  {g.items.map((m) => (
-                    <li key={m.id}>
-                      <button
-                        type="button"
-                        title={t(m.desc)}
-                        onClick={() => pick(m.id)}
-                        className="group flex w-full flex-col items-center gap-1.5 rounded-xl px-1 py-2 text-center outline-none transition-colors hover:bg-ivory focus-visible:bg-ivory focus-visible:ring-2 focus-visible:ring-gold"
-                      >
-                        <m.icon size={34} className="transition-transform duration-200 group-hover:scale-110" />
-                        <span className="line-clamp-2 text-[13px] leading-tight font-medium">{t(m.label)}</span>
-                      </button>
-                    </li>
-                  ))}
+                  {g.items.map((m) => {
+                    // Chưa có màn hình: xám, không bấm được.
+                    const soon = !isBuilt(m.id);
+                    return (
+                      <li key={m.id} title={soon ? `${t(m.desc)} · ${t("start.notBuilt")}` : undefined}>
+                        <button
+                          type="button"
+                          title={soon ? undefined : t(m.desc)}
+                          disabled={soon}
+                          onClick={() => pick(m.id)}
+                          className="group flex w-full flex-col items-center gap-1.5 rounded-xl px-1 py-2 text-center outline-none transition-colors hover:bg-ivory focus-visible:bg-ivory focus-visible:ring-2 focus-visible:ring-gold disabled:pointer-events-none disabled:opacity-40 disabled:grayscale"
+                        >
+                          <m.icon size={34} className="transition-transform duration-200 group-hover:scale-110" />
+                          <span className="line-clamp-2 text-[13px] leading-tight font-medium">{t(m.label)}</span>
+                          {soon && <span className="text-[10px] leading-none text-stone-500">{t("start.notBuilt")}</span>}
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               </section>
             ))}
