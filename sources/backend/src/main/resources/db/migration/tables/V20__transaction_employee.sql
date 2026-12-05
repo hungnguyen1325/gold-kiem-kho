@@ -1,0 +1,13 @@
+ALTER TABLE sales.invoices ADD COLUMN employee_uuid uuid REFERENCES auth.accounts(uuid);
+ALTER TABLE sales.invoices ADD COLUMN employee_name varchar(255);
+ALTER TABLE inventory.receipts ADD COLUMN employee_uuid uuid REFERENCES auth.accounts(uuid);
+ALTER TABLE inventory.receipts ADD COLUMN employee_name varchar(255);
+ALTER TABLE inventory.issues ADD COLUMN employee_uuid uuid REFERENCES auth.accounts(uuid);
+ALTER TABLE inventory.issues ADD COLUMN employee_name varchar(255);
+ALTER TABLE inventory.transfers ADD COLUMN employee_uuid uuid REFERENCES auth.accounts(uuid);
+ALTER TABLE inventory.transfers ADD COLUMN employee_name varchar(255);
+ALTER TABLE finance.cash_vouchers ADD COLUMN employee_uuid uuid REFERENCES auth.accounts(uuid);
+ALTER TABLE finance.cash_vouchers ADD COLUMN employee_name varchar(255);
+ALTER TABLE finance.shift_closings ADD COLUMN employee_uuid uuid REFERENCES auth.accounts(uuid);
+ALTER TABLE finance.shift_closings ADD COLUMN employee_name varchar(255);
+ALTER TABLE inventory.stocktakes ADD COLUMN employee_name varchar(255);
