@@ -10,7 +10,9 @@ import {
   type ReactNode,
 } from "react";
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from "lucide-react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { useTopDialogBody } from "../win/DialogWindow";
 
 export type ToastVariant = "success" | "error" | "warning" | "info";
 
@@ -153,16 +155,19 @@ export function useToast() {
 
 function ToastViewport({ toasts, onDismiss }: { toasts: ToastItem[]; onDismiss: (id: string) => void }) {
   const { t } = useTranslation();
-  return (
+  // Đang mở hộp thoại dạng cửa sổ riêng: hiện thông báo trong cửa sổ đó cho khỏi bị che.
+  const dialogBody = useTopDialogBody();
+  const viewport = (
     <section
       aria-label={t("toast.region")}
-      className="pointer-events-none fixed top-14 right-4 z-[100] flex w-[min(380px,calc(100vw-2rem))] flex-col"
+      className={`pointer-events-none fixed right-4 z-[100] flex w-[min(380px,calc(100vw-2rem))] flex-col ${dialogBody ? "top-3" : "top-14"}`}
     >
       {toasts.map((item) => (
         <ToastCard key={item.id} item={item} onDismiss={() => onDismiss(item.id)} />
       ))}
     </section>
   );
+  return dialogBody ? createPortal(viewport, dialogBody) : viewport;
 }
 
 function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: () => void }) {

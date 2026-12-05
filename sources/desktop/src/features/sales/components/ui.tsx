@@ -12,7 +12,7 @@ export const selectBase = `${inputBase} appearance-none bg-[url("data:image/svg+
 export function Field({ label, htmlFor, children, className = "" }: { label: string; htmlFor?: string; children: ReactNode; className?: string }) {
   return (
     <div className={`flex min-w-0 flex-col gap-1 ${className}`}>
-      <label htmlFor={htmlFor} className="text-[11px] font-medium tracking-[0.08em] text-stone-500 uppercase">
+      <label htmlFor={htmlFor} className="shrink-0 break-words text-[11px] leading-4 font-medium tracking-[0.08em] text-stone-500 uppercase">
         {label}
       </label>
       {children}

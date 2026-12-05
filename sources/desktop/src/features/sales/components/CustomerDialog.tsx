@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { Camera, CircleAlert, IdCard, ImageUp, QrCode, RefreshCw, UserRoundPlus, X } from "lucide-react";
+import DialogWindow from "../../../components/win/DialogWindow";
 import { useTranslation } from "react-i18next";
 import { findCustomer } from "../lib/reference";
 import { parseIdCardQr } from "../lib/idCardQr";
@@ -92,18 +92,13 @@ export default function CustomerDialog({ lookup, onClose, onSave, onUseExisting 
     onSave({ ...(clean as Partial<Form>), id: `new-${Date.now()}`, code, name: f.name.trim(), phone: f.phone.trim(), purchasesToday: 0 });
   };
 
-  // Escape closes. (Enter in a field submits the form natively; the QR box keeps Enter for the scanner.)
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
+  // Esc / nút đóng của cửa sổ: DialogWindow gọi onClose. (Enter trong ô nhập gửi form; ô QR giữ Enter cho máy quét.)
   const hl = (k: keyof Form) => (filled.has(k) ? "border-emerald-300! bg-emerald-50!" : "");
   const err = (bad: boolean) => (submitted && bad ? "border-red-400! bg-red-50! focus:ring-red-200!" : "");
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 backdrop-blur-[2px]">
+  return (
+    <DialogWindow title={t("sales.cust.title")} width={900} onClose={onClose}>
+      {({ className, style, windowed }) => (
       <form
         role="dialog"
         aria-modal="true"
@@ -112,7 +107,8 @@ export default function CustomerDialog({ lookup, onClose, onSave, onUseExisting 
           e.preventDefault();
           submit();
         }}
-        className="animate-popover-in flex max-h-full w-[min(900px,100%)] flex-col overflow-hidden rounded-xl border border-line bg-paper shadow-[0_30px_80px_-24px_rgb(19_41_75/0.6)]"
+        style={style}
+        className={className}
       >
         {/* header */}
         <div className="flex shrink-0 items-center gap-3 border-b border-line px-5 py-3">
@@ -125,9 +121,11 @@ export default function CustomerDialog({ lookup, onClose, onSave, onUseExisting 
             </h2>
             <p className="text-xs text-stone-500">{t("sales.cust.subtitle")}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label={t("sales.customer.cancel")} className="rounded-md p-1.5 text-stone-400 hover:bg-ivory hover:text-ink">
-            <X size={18} />
-          </button>
+          {!windowed && (
+            <button type="button" onClick={onClose} aria-label={t("sales.customer.cancel")} className="rounded-md p-1.5 text-stone-400 hover:bg-ivory hover:text-ink">
+              <X size={18} />
+            </button>
+          )}
         </div>
 
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_250px] gap-5 overflow-y-auto px-5 py-4">
@@ -271,8 +269,8 @@ export default function CustomerDialog({ lookup, onClose, onSave, onUseExisting 
           </button>
         </div>
       </form>
-    </div>,
-    document.body,
+      )}
+    </DialogWindow>
   );
 }
 

@@ -9,7 +9,6 @@ import Modal from "../../../components/ui/Modal";
 import { ActiveField, AreaField, clean, CodeField, TextField } from "../../partners/components/fields";
 import { Field } from "../../sales/components/ui";
 import type { LedgerAccount, PostingRule, PostingRuleInput } from "../lib/types";
-import { Check } from "./AccountDialog";
 
 const CODE_RE = /^[A-Za-z0-9_.-]+$/;
 
@@ -47,20 +46,18 @@ export default function RuleDialog({ row, accounts, onSave, onClose }: {
       width={680}
       onClose={onClose}
       onSubmit={() => void submit(invalid, () => onSave({ ...f, code: isNew ? f.code.trim().toUpperCase() : row.code, name: f.name.trim(), note: clean(f.note) }))}
-      footer={<DialogFooter error={null} hint={t("ledger.rule.hint")} saving={saving} onClose={onClose} />}
+      footer={<DialogFooter error={null} saving={saving} onClose={onClose} />}
     >
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
         <FormSection title={t("ledger.dialog.info")}>
-          <div className="grid grid-cols-4 gap-x-3 gap-y-2.5">
+          <div className="grid grid-cols-[repeat(3,minmax(0,1fr))_max-content] gap-x-3 gap-y-2.5">
             <CodeField id="rule-code" autoFocus={isNew} value={f.code} onChange={(v) => set("code", v)} locked={!isNew} invalid={false} />
             <TextField id="rule-name" label={`${t("ledger.rule.name")} *`} value={f.name} max={300} onChange={(v) => set("name", v)} className="col-span-3" inputClass="font-medium" />
-            <Field label={t("ledger.rule.account")} className="col-span-2">
+            <Field label={t("ledger.rule.account")} className="col-span-3">
               <ComboInput label={t("ledger.rule.account")} options={accountOptions} value={f.accountId ?? ""} onChange={(v) => set("accountId", v || null)} placeholder={t("ledger.rule.noAccount")} />
             </Field>
-            <Check label={t("ledger.rule.useSell")} hint={t("ledger.rule.useSellHint")} value={f.useSell} onChange={(v) => set("useSell", v)} />
-            <Check label={t("ledger.rule.useBuy")} hint={t("ledger.rule.useBuyHint")} value={f.useBuy} onChange={(v) => set("useBuy", v)} />
             <ActiveField id="rule-active" value={f.active} onChange={(v) => set("active", v)} />
-            <AreaField id="rule-note" label={t("common.note")} value={f.note} onChange={(v) => set("note", v)} className="col-span-3" />
+            <AreaField id="rule-note" label={t("common.note")} value={f.note} onChange={(v) => set("note", v)} className="col-span-4" />
           </div>
         </FormSection>
       </div>

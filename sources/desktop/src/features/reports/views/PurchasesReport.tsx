@@ -161,7 +161,7 @@ export default function PurchasesReport({ branchId, period, refreshKey }: Report
   ];
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-1 flex-col gap-3">
       <KpiTiles
         items={[
           {
@@ -208,7 +208,7 @@ export default function PurchasesReport({ branchId, period, refreshKey }: Report
       <TableCard
         title={t("reports.purchases.table")}
         subtitle={t("reports.rows", { count: rows.length })}
-        className="h-[480px]"
+        className="min-h-[480px] flex-1"
         actions={
           <SearchBox
             value={query}

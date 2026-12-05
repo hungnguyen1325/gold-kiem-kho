@@ -210,7 +210,10 @@ export default function Sales() {
    * (or, while editing, a piece this invoice itself sold). The server checks again when saving.
    */
   const scan = async (code: string) => {
-    if (!inv.branchId) return false;
+    if (!inv.branchId) {
+      toast.warning(t("sales.scan.noBranch"), { description: t("sales.scan.noBranch.desc") });
+      return false;
+    }
     try {
       const p = await lookupProduct(inv.branchId, code);
       const ownSale = status === "edit" && saved?.lines.some((l) => l.productId === p.id);
@@ -271,9 +274,10 @@ export default function Sales() {
       const net = Number(res.netAmount);
       const direction = net > 0 ? "due" : net < 0 ? "refund" : "settled";
       toast.success(t(status === "edit" ? "sales.save.updated" : "sales.save.done", { no: res.invoiceNo }), {
-        description: `${t(`sales.pay.${direction}`)}: ${fmtMoney(Math.abs(net))} đ`,
+        description: `Hóa đơn treo · Chờ xác nhận tại Thu chi · ${t(`sales.pay.${direction}`)}: ${fmtMoney(Math.abs(net))} đ`,
       });
-      const done = { ...inv, id: res.id, docNo: res.invoiceNo, date: res.invoiceDate, transactionTime: res.transactionTime, staff: res.staffName ?? "", employeeId: res.employeeId, createdBy: res.createdBy, selectedId: null };
+      const done = { ...inv, settlementStatus: res.status, id: res.id, docNo: res.invoiceNo, date: res.invoiceDate, transactionTime: res.transactionTime, staff: res.staffName ?? "", employeeId: res.employeeId, createdBy: res.createdBy, selectedId: null };
+      window.dispatchEvent(new Event("transactions-changed"));
       setSaved(done);
       load(done, "idle");
       setCustomerTick((n) => n + 1);
@@ -300,6 +304,7 @@ export default function Sales() {
         return locked ? undefined : void save();
       case "edit":
         if (!locked || !saved || busy) return;
+        if (saved.settlementStatus !== "PENDING") return void toast.warning("Chỉ sửa được hóa đơn treo");
         setStatus("edit");
         return focusScan();
       case "cancel":
@@ -311,11 +316,16 @@ export default function Sales() {
         return;
       case "delete": {
         if (!locked || !saved?.id || busy) return;
+        if (saved.settlementStatus !== "PENDING")
+          return void toast.warning("Hóa đơn đã thu chi không được xóa", {
+            description: "Xóa phiếu thu/chi của hóa đơn trong Sổ quỹ để hóa đơn trở về trạng thái treo.",
+          });
         const { id, docNo } = saved;
         setBusy(true);
-        // The pieces sold on the invoice go back into stock.
+        // Only pending invoices are deleted; their pieces were never taken out of stock.
         deleteInvoice(id)
           .then(() => {
+            window.dispatchEvent(new Event("transactions-changed"));
             setSaved(null);
             load(blankInvoice(), "idle");
             setCustomerTick((n) => n + 1);
@@ -340,6 +350,7 @@ export default function Sales() {
 
   /** Opens an invoice from the search page: shown read-only, ready to print, edit or delete. */
   const openInvoice = (r: SalesInvoice, edit = false) => {
+    if (edit && r.status !== "PENDING") return void toast.warning("Chỉ sửa được hóa đơn treo");
     const shown = invoiceOf(r, CUSTOMERS.find((c) => c.id === r.customerId) ?? null);
     setSaved(shown);
     load(shown, edit ? "edit" : "idle");

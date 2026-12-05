@@ -60,6 +60,7 @@ export interface Customer {
 export type DiscountUnit = "amount" | "percent";
 
 export interface Invoice {
+  settlementStatus?: "PENDING" | "SETTLED" | "DELETED";
   /** Server uuid once saved. */
   id?: string;
   /** Branch the invoice belongs to (uuid): products, customers and stores come from it. */

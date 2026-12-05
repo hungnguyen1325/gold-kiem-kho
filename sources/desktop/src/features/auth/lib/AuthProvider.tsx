@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useTranslation } from "react-i18next";
 import { useToast } from "../../../components/ui/Toast";
 import { onSessionExpired, setTokens } from "../../../libs/api";
-import { login, type LoginResult } from "../actions/login";
+import { login, toAuthUser, type AccountInfo, type LoginResult } from "../actions/login";
 import type { AuthUser } from "./types";
 
 interface AuthContextValue {
@@ -12,6 +12,8 @@ interface AuthContextValue {
   /** Mở phiên cho kết quả của `verify` (để UI chạy hiệu ứng thành công trước). */
   startSession: (result: LoginResult) => void;
   logout: () => void;
+  /** Thay thông tin tài khoản đang đăng nhập (sau khi tự sửa hồ sơ). */
+  updateUser: (account: AccountInfo) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -32,6 +34,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
+  const updateUser = useCallback((account: AccountInfo) => setUser(toAuthUser(account)), []);
+
   // Refresh token hết hạn / tài khoản bị khóa giữa chừng: về màn hình đăng nhập.
   useEffect(
     () =>
@@ -42,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [t, toast],
   );
 
-  const value = useMemo(() => ({ user, verify: login, startSession, logout }), [user, startSession, logout]);
+  const value = useMemo(() => ({ user, verify: login, startSession, logout, updateUser }), [user, startSession, logout, updateUser]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

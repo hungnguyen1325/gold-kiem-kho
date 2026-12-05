@@ -19,6 +19,7 @@ import vn.futurix.gold.features.organization.entities.Branch;
 import vn.futurix.gold.features.organization.repositories.BranchRepository;
 import vn.futurix.gold.features.sales.entities.SalesInvoice;
 import vn.futurix.gold.features.sales.repositories.SalesInvoiceRepository;
+import vn.futurix.gold.features.sales.services.SalesInvoiceService;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -37,6 +38,7 @@ public class CashService {
     private final CashVoucherRepository voucherRepository;
     private final ShiftClosingRepository closingRepository;
     private final SalesInvoiceRepository invoiceRepository;
+    private final SalesInvoiceService invoiceService;
     private final BranchRepository branchRepository;
     private final AccountingService accounting;
     private final DocNumbers docNumbers;
@@ -71,6 +73,9 @@ public class CashService {
     @Transactional
     public CashVoucherResponse update(UUID id, CashVoucherRequest r) {
         CashVoucher v = findVoucher(id);
+        if (v.getInvoiceId() != null) {
+            throw ApiException.conflict("Phiếu thu/chi của hóa đơn không được sửa. Xóa phiếu để hóa đơn gốc trở về trạng thái treo.");
+        }
         if (!r.branchId().equals(v.getBranch().getUuid()) || r.kind() != v.getKind()) {
             throw ApiException.unprocessable("Không đổi được chi nhánh hoặc loại phiếu đã lưu");
         }
@@ -83,8 +88,15 @@ public class CashService {
         v.setEmployeeId(r.employeeId());
         v.setEmployeeName(responsibleEmployee.requireName(r.employeeId()));
         v.setVoucherDate(r.voucherDate() != null ? r.voucherDate() : (v.getVoucherDate() != null ? v.getVoucherDate() : LocalDate.now()));
-        v.setPaymentMethod(accounting.findMethod(r.paymentMethodId()));
-        v.setPostingRule(r.postingRuleId() == null ? null : accounting.findRule(r.postingRuleId()));
+        var method = accounting.findMethod(r.paymentMethodId());
+        if (!Boolean.TRUE.equals(method.getIsActive())) throw ApiException.unprocessable("Tài khoản thu chi đã ngừng hoạt động");
+        if (method.getKind() == PaymentKind.BANK &&
+                (Texts.blankToNull(method.getBankName()) == null || Texts.blankToNull(method.getAccountNumber()) == null))
+            throw ApiException.unprocessable("Vui lòng chọn tài khoản ngân hàng cụ thể");
+        v.setPaymentMethod(method);
+        if (method.getKind() == PaymentKind.BANK && (method.getPostingRule() == null || !Boolean.TRUE.equals(method.getPostingRule().getIsActive())))
+            throw ApiException.unprocessable("Định khoản tự động của tài khoản ngân hàng chưa có hoặc đã ngừng hoạt động");
+        v.setPostingRule(method.getKind() == PaymentKind.BANK ? method.getPostingRule() : r.postingRuleId() == null ? null : accounting.findRule(r.postingRuleId()));
         v.setAmount(r.amount());
         v.setPartnerName(Texts.blankToNull(r.partnerName()));
         v.setReason(r.reason().trim());
@@ -97,6 +109,8 @@ public class CashService {
         CashVoucher v = findVoucher(id);
         v.softDelete(currentAccount.currentAccountId());
         voucherRepository.saveAndFlush(v);
+        // Phiếu thu/chi của hóa đơn mua bán: xóa phiếu thì hóa đơn gốc trở về treo.
+        if (v.getInvoiceId() != null) invoiceService.unsettle(v.getInvoiceId());
     }
 
     private CashVoucherResponse toResponse(CashVoucher v) {

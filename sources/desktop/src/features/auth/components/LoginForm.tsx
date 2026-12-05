@@ -314,8 +314,7 @@ export default function LoginForm({ onForgot, onLeave }: { onForgot: () => void;
         </div>
       </div>
 
-      <p {...rise(6)} className="animate-login-rise mt-8 flex items-start gap-2 border-t border-line pt-4 text-xs leading-relaxed text-stone-500">
-        <LockKeyhole size={14} className="mt-0.5 shrink-0 text-gold-deep" />
+      <p {...rise(6)} className="animate-login-rise mt-8 border-t border-line pt-4 text-center text-xs leading-relaxed text-stone-500">
         {t("auth.notice")}
       </p>
     </form>

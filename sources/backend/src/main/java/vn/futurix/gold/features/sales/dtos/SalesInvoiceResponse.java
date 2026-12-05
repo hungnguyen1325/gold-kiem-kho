@@ -42,7 +42,7 @@ public record SalesInvoiceResponse(
         String createdBy,
         OffsetDateTime updatedAt,
         String updatedBy,
-        List<SalesInvoiceLineResponse> lines, UUID employeeId, String employeeName, java.time.LocalTime transactionTime
+        List<SalesInvoiceLineResponse> lines, UUID employeeId, String employeeName, java.time.LocalTime transactionTime, String status, OffsetDateTime settledAt
 ) {
     public static SalesInvoiceResponse of(SalesInvoice i, Map<Long, String> names, boolean withLines) {
         List<SalesInvoiceLine> lines = i.getLines();
@@ -57,6 +57,6 @@ public record SalesInvoiceResponse(
                 i.getSellAmount(), i.getBuyAmount(), i.getDiscountAmount(), i.getWastageAmount(), i.getNetAmount(),
                 i.getTransferAmount(), i.getCashAmount(), i.getTransferMethod() == null ? null : i.getTransferMethod().getUuid(),
                 i.getCreatedAt(), names.get(i.getCreatedBy()), i.getUpdatedAt(), names.get(i.getUpdatedBy()),
-                withLines ? lines.stream().map(SalesInvoiceLineResponse::of).toList() : null, i.getEmployeeId(), i.getEmployeeName(), i.getTransactionTime());
+                withLines ? lines.stream().map(SalesInvoiceLineResponse::of).toList() : null, i.getEmployeeId(), i.getEmployeeName(), i.getTransactionTime(), i.getStatus(), i.getSettledAt());
     }
 }

@@ -32,7 +32,7 @@ public interface CashVoucherRepository extends JpaRepository<CashVoucher, Long> 
     List<CashVoucher> search(@Param("branchId") Long branchId, @Param("from") LocalDate from, @Param("to") LocalDate to,
                              @Param("allKinds") boolean allKinds, @Param("kind") VoucherKind kind, @Param("pattern") String pattern);
 
-    @Query("select v from CashVoucher v join fetch v.paymentMethod where v.deletedAt is null and v.branch.id = :branchId and v.voucherDate = :date")
+    @Query("select v from CashVoucher v join fetch v.paymentMethod where v.deletedAt is null and v.invoiceId is null and v.branch.id = :branchId and v.voucherDate = :date")
     List<CashVoucher> ofDay(@Param("branchId") Long branchId, @Param("date") LocalDate date);
 
     Optional<CashVoucher> findByUuidAndDeletedAtIsNull(UUID uuid);

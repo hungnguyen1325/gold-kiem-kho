@@ -77,7 +77,7 @@ export default function MasterDetailReport<Header extends { id: string }, Line e
   const selected = selectedId != null;
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-1 flex-col gap-3">
       <KpiTiles items={kpis} />
 
       <TableCard
@@ -111,7 +111,7 @@ export default function MasterDetailReport<Header extends { id: string }, Line e
       <TableCard
         title={detail.title}
         subtitle={detail.subtitle}
-        className={detail.height}
+        className={`${detail.height} flex-1`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {selected && (

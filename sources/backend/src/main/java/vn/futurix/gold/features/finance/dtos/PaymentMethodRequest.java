@@ -22,6 +22,8 @@ public record PaymentMethodRequest(
         PaymentKind kind,
         @Size(max = 100, message = "Tên ngân hàng tối đa 100 ký tự")
         String bankName,
+        @Pattern(regexp = "^[0-9]{6}$", message = "Mã ngân hàng (BIN) gồm 6 chữ số")
+        String bankBin,
         @Size(max = 50, message = "Số tài khoản tối đa 50 ký tự")
         String accountNumber,
         @Size(max = 255, message = "Chủ tài khoản tối đa 255 ký tự")

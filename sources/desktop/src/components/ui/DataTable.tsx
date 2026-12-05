@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import type { Cell } from "../../libs/excel";
+import useRowWindow, { SpacerRow } from "./useRowWindow";
 
 /**
  * Bảng dữ liệu dùng chung (kiểu bảng tính: kẻ ô, tiêu đề dính, cuộn hai chiều, mỗi dòng một hàng chữ).
@@ -29,6 +31,8 @@ export interface Column<T> {
   sortValue?: (row: T) => SortValue;
   /** Độ rộng nhỏ nhất khi kéo (mặc định 48px). */
   minWidth?: number;
+  /** Giá trị khi xuất Excel (vd. số thay cho chữ đã định dạng); bỏ trống = chữ hiển thị trong ô; false = không xuất cột. */
+  excel?: ((row: T) => Cell) | false;
 }
 
 export type SortValue = string | number | boolean | null | undefined;
@@ -205,10 +209,15 @@ export default function DataTable<T>({
   }, [some]);
 
   const firstFooter = footer ? columns.findIndex((c) => c.key in footer.values) : -1;
+  const span = columns.length + (hasLead ? 1 : 0);
+
+  // Nhiều dòng: chỉ vẽ phần đang nhìn thấy.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const win = useRowWindow(scrollRef, sorted.length);
 
   return (
     <div className="relative min-h-0 flex-1">
-      <div className="absolute inset-0 overflow-auto">
+      <div ref={scrollRef} className="absolute inset-0 overflow-auto">
         <table style={fill ? { minWidth: width } : { width }} className={`${footer ? "h-full" : ""} ${fill ? "w-full" : ""} table-fixed border-separate border-spacing-0 text-[13px]`}>
           <colgroup>
             {hasLead && <col className="w-10" />}
@@ -277,7 +286,9 @@ export default function DataTable<T>({
             </tr>
           </thead>
           <tbody>
-            {sorted.map((row) => {
+            <SpacerRow height={win.padTop} span={span} />
+            {sorted.slice(win.start, win.end).map((row, i) => {
+              const index = win.start + i;
               const id = rowKey(row);
               const active = id === activeId;
               const on = !!selection?.checked.has(id);
@@ -296,10 +307,12 @@ export default function DataTable<T>({
                     }
                     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                       e.preventDefault();
-                      const next = (e.key === "ArrowDown" ? e.currentTarget.nextElementSibling : e.currentTarget.previousElementSibling) as HTMLElement | null;
-                      if (next?.dataset.row) {
-                        next.focus();
-                        onActivate?.(next.dataset.row);
+                      const nextIndex = index + (e.key === "ArrowDown" ? 1 : -1);
+                      const next = sorted[nextIndex];
+                      if (next) {
+                        const nextId = rowKey(next);
+                        win.focusRow(nextIndex, nextId);
+                        onActivate?.(nextId);
                       }
                     }
                   }}
@@ -333,11 +346,12 @@ export default function DataTable<T>({
                 </tr>
               );
             })}
+            <SpacerRow height={win.padBottom} span={span} />
 
             {/* Giữ dòng tổng ở đáy khi ít dòng; không kẻ ô bên dưới dòng cuối. */}
             {footer && (
               <tr aria-hidden className="h-full">
-                <td colSpan={columns.length + (hasLead ? 1 : 0)} className="p-0" />
+                <td colSpan={span} className="p-0" />
               </tr>
             )}
           </tbody>

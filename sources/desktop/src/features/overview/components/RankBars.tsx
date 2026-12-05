@@ -11,9 +11,9 @@ export default function RankBars({ items, format }: { items: RankItem[]; format:
   const max = Math.max(...items.map((i) => i.value), 1);
 
   return (
-    <ol className="flex h-[230px] flex-col justify-center gap-3">
+    <ol className="flex min-h-[230px] flex-col gap-4 py-1">
       {items.map((item, i) => (
-        <li key={item.id} className="flex items-start gap-3">
+        <li key={item.id} className="flex shrink-0 items-start gap-3">
           <span className="w-5 shrink-0 text-center text-xs font-semibold tabular-nums text-stone-400">{i + 1}</span>
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline justify-between gap-3">

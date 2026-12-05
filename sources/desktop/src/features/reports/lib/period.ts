@@ -45,7 +45,7 @@ export function makePeriod(key: PeriodKey, customFrom: string, customTo: string)
   return { key, from: isoDate(start), to: isoDate(end), start, end };
 }
 
-export const defaultCustomFrom = () => isoDate(addDays(startOfDay(new Date()), -29));
+export const defaultCustomFrom = () => isoDate(new Date());
 export const defaultCustomTo = () => isoDate(new Date());
 
 /**

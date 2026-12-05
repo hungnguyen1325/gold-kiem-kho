@@ -55,6 +55,7 @@ export default function Employees() {
           {e.self && <span className="ml-1.5 rounded bg-gold/20 px-1 text-[10px] font-semibold text-gold-deep">{t("employees.you")}</span>}
         </span>
       ),
+      excel: (e) => e.username,
     },
     { key: "name", header: t("employees.col.fullName"), sortValue: (e) => e.fullName, render: (e) => <span className="font-medium text-ink">{e.fullName ?? ""}</span>, title: (e) => e.fullName },
     { key: "phone", header: t("common.phone"), width: 120, sortValue: (e) => e.phone, render: (e) => <span className="tabular-nums">{e.phone ?? ""}</span> },
@@ -95,7 +96,7 @@ export default function Employees() {
   return (
     <div className="flex h-full min-h-[520px] min-w-[1000px] p-2.5">
       <ListPage
-        path={[t("module.employees")]}
+        title={t("module.employees")}
         rows={rows}
         columns={columns}
         storageKey="employees"

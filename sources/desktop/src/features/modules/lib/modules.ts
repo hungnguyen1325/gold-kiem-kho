@@ -1,13 +1,17 @@
 import type { ComponentType } from "react";
 import {
+  IconAssistant,
   IconAuditLog,
   IconBranches,
   IconBuyback,
   IconCashbook,
   IconCustomers,
   IconEmployees,
+  IconHelp,
   IconIssues,
   IconLedger,
+  IconMessages,
+  IconNotifications,
   IconOrders,
   IconOverview,
   IconPaymentMethods,
@@ -57,6 +61,10 @@ export type ModuleId =
   | "auditLog"
   | "overview"
   | "settings"
+  | "assistant"
+  | "messages"
+  | "notifications"
+  | "help"
   | "branches"
   | "paymentMethods";
 
@@ -113,14 +121,20 @@ export const MODULES: ModuleInfo[] = [
   m("employees", "system", IconEmployees),
   m("warehouses", "system", IconWarehouses),
   m("suppliers", "system", IconSuppliers),
-  m("auditLog", "system", IconAuditLog),
   m("overview", "system", IconOverview),
   // Not on the Functions page: opened from the header's gear button (and the apps popover).
   m("settings", "system", IconSettings),
+  // Các nút còn lại trên titlebar, mỗi nút một tab riêng (như Cài đặt).
+  m("assistant", "system", IconAssistant),
+  m("messages", "system", IconMessages),
+  m("notifications", "system", IconNotifications),
+  m("help", "system", IconHelp),
 
-  // Quản trị: cấu hình toàn hệ thống (chi nhánh…), dành cho quản trị viên.
+  // Quản trị: cấu hình toàn hệ thống (chi nhánh…) và nhật ký, dành cho quản trị viên.
+  // Không có trên trang Chức năng: chỉ mở từ menu ứng dụng trên header.
   m("branches", "admin", IconBranches),
   m("paymentMethods", "admin", IconPaymentMethods),
+  m("auditLog", "admin", IconAuditLog),
 ];
 
 export const getModule = (id: ModuleId) => MODULES.find((x) => x.id === id)!;

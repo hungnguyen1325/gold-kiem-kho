@@ -33,6 +33,9 @@ export interface EmployeeInput {
   status: AccountStatus;
 }
 
+/** Phần hồ sơ cá nhân (dùng chung cho sửa nhân viên và tự sửa thông tin); khớp ProfileRequest. */
+export type ProfileInput = Pick<EmployeeInput, "fullName" | "phone" | "email" | "gender" | "birthDate" | "address">;
+
 export const employeesApi = crud<Employee, EmployeeInput>("/employees");
 
 export function resetPassword(id: string, password: string): Promise<void> {

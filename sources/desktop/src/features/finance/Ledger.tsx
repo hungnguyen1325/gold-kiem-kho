@@ -80,11 +80,12 @@ export default function Ledger() {
           {a.code}
         </span>
       ),
+      excel: (a) => a.code,
     },
     { key: "name", header: t("ledger.col.name"), render: (a) => <span className={a.depth === 0 ? "font-semibold text-ink" : ""}>{a.name}</span>, title: (a) => a.name },
     textColumn("parent", t("ledger.col.parent"), 110, (a) => (a.parentId ? code.get(a.parentId) : "")),
-    { key: "ledger", header: t("ledger.col.ledger"), width: 90, align: "center", sortValue: (a) => a.ledger, render: (a) => tick(a.ledger) },
-    { key: "debt", header: t("ledger.col.debt"), width: 90, align: "center", sortValue: (a) => a.debt, render: (a) => tick(a.debt) },
+    { key: "ledger", header: t("ledger.col.ledger"), width: 90, align: "center", sortValue: (a) => a.ledger, render: (a) => tick(a.ledger), excel: (a) => (a.ledger ? "x" : "") },
+    { key: "debt", header: t("ledger.col.debt"), width: 90, align: "center", sortValue: (a) => a.debt, render: (a) => tick(a.debt), excel: (a) => (a.debt ? "x" : "") },
     statusColumn(t),
     textColumn("note", t("common.note"), 220, (a) => a.note),
   ];
@@ -142,7 +143,7 @@ export default function Ledger() {
         <ListPage
           key="accounts"
           head={tabs}
-          path={[t("ledger.tab.accounts")]}
+          title={t("ledger.tab.accounts")}
           rows={tree}
           columns={accountCols}
           storageKey="ledgerAccounts"
@@ -164,7 +165,7 @@ export default function Ledger() {
         <ListPage
           key="rules"
           head={tabs}
-          path={[t("ledger.tab.rules")]}
+          title={t("ledger.tab.rules")}
           rows={rules}
           columns={ruleCols}
           storageKey="postingRules"

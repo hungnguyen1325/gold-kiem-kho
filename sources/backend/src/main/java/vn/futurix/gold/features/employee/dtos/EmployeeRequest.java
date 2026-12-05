@@ -26,4 +26,9 @@ public record EmployeeRequest(
         LocalDate birthDate,
         @Size(max = 500) String address,
         @NotNull AccountStatus status) {
+
+    /** Phần hồ sơ cá nhân, dùng chung cách ghi với ProfileRequest. */
+    public ProfileRequest profile() {
+        return new ProfileRequest(fullName, phone, email, gender, birthDate, address);
+    }
 }

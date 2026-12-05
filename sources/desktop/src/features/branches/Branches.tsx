@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ListTitle from "../../components/ui/ListTitle";
+import ExportMenu from "../../components/ui/ExportMenu";
+import { exportTable } from "../../components/ui/tableExcel";
 import { Loader2, PanelLeftOpen, PencilLine, Plus, RefreshCw, Search, Star, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import ToolButton from "../../components/ui/ToolButton";
@@ -9,10 +12,10 @@ import { createBranchGroup, deleteBranchGroup, fetchBranchGroups, renameBranchGr
 import { createBranch, deleteBranch, fetchBranches, setMainBranch, updateBranch } from "./actions/branches";
 import BranchDialog from "./components/BranchDialog";
 import BranchGroupTree from "./components/BranchGroupTree";
-import BranchTable from "./components/BranchTable";
+import BranchTable, { useBranchColumns } from "./components/BranchTable";
 import { useBranch } from "./lib/BranchProvider";
 import { errorText } from "./lib/errors";
-import { groupPath, subtree } from "./lib/tree";
+import { subtree } from "./lib/tree";
 import type { Branch, BranchGroup, BranchInput } from "./lib/types";
 
 /**
@@ -94,6 +97,7 @@ export default function Branches() {
   const active = branches.find((b) => b.id === activeId) ?? null;
   // Dòng đã tích còn đang hiện: nút Xóa áp dụng cho các dòng này, không tích dòng nào thì cho dòng đang chọn.
   const picked = rows.filter((b) => checked.has(b.id));
+  const columns = useBranchColumns(groups);
   const toDelete = picked.length ? picked : active ? [active] : [];
   const deleteHasMain = toDelete.some((b) => b.main);
 
@@ -160,7 +164,6 @@ export default function Branches() {
     if (activeId && items.some((b) => b.id === activeId)) setActiveId(null);
   };
 
-  const title = groupId ? groupPath(groups, groupId) : [t("branch.all")];
 
   if (status !== "ready") {
     return (
@@ -218,28 +221,7 @@ export default function Branches() {
 
       <section className={`${card} flex min-w-0 flex-1 flex-col overflow-hidden`} aria-busy={busy}>
         <div className="flex shrink-0 items-center gap-1.5 border-b border-line py-2 pr-2 pl-4">
-          <div className="shrink-0">
-            <h1 className="flex min-w-0 items-baseline gap-1.5 text-[15px] font-semibold text-ink">
-              {title.map((s, i) => (
-                <span key={i} className={`truncate ${i < title.length - 1 ? "font-normal text-stone-500" : ""}`}>
-                  {s}
-                  {i < title.length - 1 && <span className="ml-1.5 text-stone-300">›</span>}
-                </span>
-              ))}
-            </h1>
-            <p className="flex items-center gap-1.5 text-xs whitespace-nowrap text-stone-500">
-              {t("branches.subtitle", { count: rows.length })}
-              {picked.length > 0 && (
-                <>
-                  <span className="text-stone-300">·</span>
-                  <span className="font-semibold text-ink">{t("branches.picked", { count: picked.length })}</span>
-                  <button type="button" onClick={() => setChecked(new Set())} className="underline underline-offset-2 hover:text-ink">
-                    {t("branches.unpick")}
-                  </button>
-                </>
-              )}
-            </p>
-          </div>
+          <ListTitle title={t("branches.list")} picked={picked.length} onUnpick={() => setChecked(new Set())} />
 
           <label className="mr-auto ml-4 flex h-9 max-w-[340px] min-w-[120px] flex-1 items-center gap-2 rounded-md border border-line bg-white px-2.5 transition-colors focus-within:border-gold focus-within:ring-2 focus-within:ring-gold/30 hover:border-stone-300">
             <Search size={16} className="shrink-0 text-stone-400" />
@@ -259,6 +241,7 @@ export default function Branches() {
             )}
           </label>
 
+          <ExportMenu checked={picked.length} total={branches.length} onExport={(scope) => exportTable(t("branches.list"), columns, scope === "checked" ? picked : branches)} />
           <ToolButton onClick={() => active && setDialog({ branch: active })} disabled={!active || busy} title={t("branches.edit")}>
             <PencilLine size={16} />
             {t("branches.edit")}

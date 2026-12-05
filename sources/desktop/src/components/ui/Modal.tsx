@@ -1,7 +1,7 @@
-import { useEffect, useId, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useId, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import DialogWindow from "../win/DialogWindow";
 
 interface ModalProps {
   title: string;
@@ -19,60 +19,58 @@ interface ModalProps {
   children: ReactNode;
 }
 
-/** Khung hộp thoại dùng chung: nền mờ, tiêu đề có biểu tượng, nút đóng, Esc để đóng, phần thân cuộn được. */
+/**
+ * Hộp thoại dùng chung: tiêu đề có biểu tượng, Esc để đóng, phần thân cuộn được.
+ * Trong app desktop mở thành cửa sổ riêng với titlebar của hệ thống (xem DialogWindow).
+ */
 export default function Modal({ title, subtitle, icon, aside, width, onClose, onSubmit, footer, children }: ModalProps) {
   const { t } = useTranslation();
   const id = useId();
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  const body = (
-    <>
-      <div className="flex shrink-0 items-center gap-3 border-b border-line px-5 py-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-gold">{icon}</span>
-        <div className="min-w-0 flex-1">
-          <h2 id={`${id}-title`} className="truncate font-semibold text-ink">
-            {title}
-          </h2>
-          {subtitle && <p className="truncate text-xs text-stone-400">{subtitle}</p>}
-        </div>
-        {aside}
-        <button type="button" onClick={onClose} aria-label={t("common.close")} className="rounded-md p-1.5 text-stone-400 hover:bg-ivory hover:text-ink">
-          <X size={18} />
-        </button>
-      </div>
-      {children}
-      {footer}
-    </>
-  );
-  const shell = "animate-popover-in flex max-h-full flex-col overflow-hidden rounded-xl border border-line bg-paper shadow-[0_30px_80px_-24px_rgb(19_41_75/0.6)]";
-
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 backdrop-blur-[2px]">
-      {onSubmit ? (
-        <form
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={`${id}-title`}
-          onSubmit={(e) => {
-            e.preventDefault();
-            onSubmit();
-          }}
-          style={{ width: `min(${width}px, 100%)` }}
-          className={shell}
-        >
-          {body}
-        </form>
-      ) : (
-        <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} style={{ width: `min(${width}px, 100%)` }} className={shell}>
-          {body}
-        </div>
-      )}
-    </div>,
-    document.body,
+  return (
+    <DialogWindow title={title} width={width} onClose={onClose}>
+      {({ className, style, windowed }) => {
+        const body = (
+          <>
+            <div className="flex shrink-0 items-center gap-3 border-b border-line px-5 py-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-gold">{icon}</span>
+              <div className="min-w-0 flex-1">
+                <h2 id={`${id}-title`} className="truncate font-semibold text-ink">
+                  {title}
+                </h2>
+                {subtitle && <p className="truncate text-xs text-stone-400">{subtitle}</p>}
+              </div>
+              {aside}
+              {!windowed && (
+                <button type="button" onClick={onClose} aria-label={t("common.close")} className="rounded-md p-1.5 text-stone-400 hover:bg-ivory hover:text-ink">
+                  <X size={18} />
+                </button>
+              )}
+            </div>
+            {children}
+            {footer}
+          </>
+        );
+        return onSubmit ? (
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`${id}-title`}
+            onSubmit={(e) => {
+              e.preventDefault();
+              onSubmit();
+            }}
+            style={style}
+            className={className}
+          >
+            {body}
+          </form>
+        ) : (
+          <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} style={style} className={className}>
+            {body}
+          </div>
+        );
+      }}
+    </DialogWindow>
   );
 }

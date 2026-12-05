@@ -89,7 +89,7 @@ export default function CustomerDialog({ row, branches, groups, defaultBranchId,
     >
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
         <FormSection title={t("customers.dialog.info")}>
-          <div className="grid grid-cols-4 gap-x-3 gap-y-2.5">
+          <div className="grid grid-cols-[repeat(3,minmax(0,1fr))_max-content] gap-x-3 gap-y-2.5">
             <BranchField id="cus-branch" branches={branches} value={f.branchId} onChange={(v) => set("branchId", v)} locked={!isNew} invalid={bad("branchId")} />
             <GroupField id="cus-group" groups={groups} value={f.groupId} onChange={(v) => set("groupId", v)} />
             <CodeField

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowDownLeft, ArrowUpRight, Banknote, Landmark } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Totals } from "../lib/calc";
 import type { RefOption } from "../lib/reference";
@@ -42,7 +42,7 @@ export default function PaymentPanel(p: PaymentPanelProps) {
   const DirIcon = tone.icon;
 
   return (
-    <section aria-label={t("sales.pay.title")} className={`${card} flex shrink-0 flex-col`}>
+    <section aria-label={t("sales.pay.title")} className={`${card} flex shrink-0 flex-col pb-2`}>
       {/* 1 · the receipt */}
       <div className="flex flex-col px-3.5 pt-2 pb-2 text-sm">
         <Line label={t("sales.pay.sell")}>
@@ -103,104 +103,7 @@ export default function PaymentPanel(p: PaymentPanelProps) {
         </p>
       </div>
 
-      {/* 3 · how it is paid (or paid out) */}
-      <div className="px-3.5 pt-2.5 pb-3">
-        <Split totals={s} onTransfer={p.onTransfer} bank={p.bank} onBank={p.onBank} banks={p.banks} />
-
-      </div>
     </section>
-  );
-}
-
-/** Cash | transfer, side by side. Cash is whatever the transfer does not cover. */
-function Split({
-  totals: s,
-  onTransfer,
-  bank,
-  onBank,
-  banks,
-}: {
-  totals: Totals;
-  onTransfer: (v: number) => void;
-  bank: string;
-  onBank: (b: string) => void;
-  banks: RefOption[];
-}) {
-  const { t } = useTranslation();
-  const total = Math.abs(s.net);
-  const off = total === 0;
-  const tile = "flex min-w-0 flex-col gap-1 rounded-md border px-2.5 py-2 transition-colors";
-
-  return (
-    <div className={off ? "pointer-events-none opacity-50" : ""}>
-      <div className="mb-1.5 flex items-center justify-between">
-        <p className="text-[11px] font-semibold tracking-[0.1em] text-stone-500 uppercase">{t("sales.pay.method")}</p>
-        <div className="flex gap-1 text-[11px] font-medium">
-          <Quick active={!off && s.transfer === 0} onClick={() => onTransfer(0)}>
-            {t("sales.pay.allCash")}
-          </Quick>
-          <Quick active={!off && s.cash === 0} onClick={() => onTransfer(total)}>
-            {t("sales.pay.allTransfer")}
-          </Quick>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <div className={`${tile} border-line bg-ivory/60`}>
-          <span className="flex items-center gap-1.5 text-xs text-stone-600">
-            <Banknote size={14} className="text-emerald-600" /> {t("sales.pay.cash")}
-          </span>
-          <span className="truncate text-right text-[15px] font-semibold text-ink tabular-nums">{fmtMoney(s.cash)}</span>
-        </div>
-        <label className={`${tile} cursor-text border-line bg-white focus-within:border-gold focus-within:ring-2 focus-within:ring-gold/30 hover:border-stone-300`}>
-          <span className="flex items-center gap-1.5 text-xs text-stone-600">
-            <Landmark size={14} className="text-sky-600" /> {t("sales.pay.transfer")}
-          </span>
-          <NumberInput
-            kind="money"
-            label={t("sales.pay.transfer")}
-            // Shown capped at the amount due (cash covers the rest).
-            value={s.transfer}
-            onCommit={onTransfer}
-            live
-            disabled={off}
-            className="h-[22px] w-full min-w-0 bg-transparent text-[15px] font-semibold text-ink outline-none placeholder:text-stone-300"
-          />
-          {s.transfer > 0 && (
-            <select
-              aria-label={t("sales.pay.bank")}
-              title={t("sales.pay.bank")}
-              value={bank}
-              onChange={(e) => onBank(e.target.value)}
-              className="-mx-1 -mb-1 h-5 min-w-0 rounded bg-transparent px-1 text-right text-[11px] font-medium text-sky-700 outline-none hover:bg-sky-50 focus-visible:ring-2 focus-visible:ring-gold/40"
-            >
-              {!banks.some((b) => b.value === bank) && <option value="">{t("sales.pay.pickBank")}</option>}
-              {banks.map((b) => (
-                <option key={b.value} value={b.value}>
-                  {b.label}
-                </option>
-              ))}
-            </select>
-          )}
-        </label>
-      </div>
-
-    </div>
-  );
-}
-
-function Quick({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`rounded px-1.5 py-0.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-gold/50 ${
-        active ? "bg-ink text-paper" : "text-stone-500 hover:bg-ivory hover:text-ink"
-      }`}
-    >
-      {children}
-    </button>
   );
 }
 

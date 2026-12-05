@@ -130,7 +130,7 @@ export default function CashflowReport({ branchId, period, refreshKey }: ReportP
   }));
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-1 flex-col gap-3">
       <KpiTiles
         items={[
           {
@@ -175,7 +175,7 @@ export default function CashflowReport({ branchId, period, refreshKey }: ReportP
         )}
       </ChartCard>
 
-      <TableCard title={t("reports.cashflow.table")} subtitle={t("reports.rows", { count: rows.length })} className="h-[420px]">
+      <TableCard title={t("reports.cashflow.table")} subtitle={t("reports.rows", { count: rows.length })} className="min-h-[420px] flex-1">
         <DataTable
           rows={rows}
           columns={columns}

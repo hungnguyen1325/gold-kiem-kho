@@ -1,6 +1,6 @@
-import { useEffect, useId, useState } from "react";
-import { createPortal } from "react-dom";
+import { useId, useState } from "react";
 import { CircleAlert, Loader2, Star, Store, X } from "lucide-react";
+import DialogWindow from "../../../components/win/DialogWindow";
 import { useTranslation } from "react-i18next";
 import FormSection from "../../../components/ui/FormSection";
 import { ApiError } from "../../../libs/api";
@@ -92,17 +92,12 @@ export default function BranchDialog({ groups, branch, defaultGroupId, onSave, o
     }
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   const err = (k: FieldKey) => (submitted && errors[k] ? "border-red-400! bg-red-50! focus:ring-red-200!" : "");
   const firstError = submitted ? Object.values(errors).find(Boolean) : null;
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 backdrop-blur-[2px]">
+  return (
+    <DialogWindow title={isNew ? t("branches.dialog.new") : t("branches.dialog.edit", { code: branch.code })} width={720} onClose={onClose}>
+      {({ className, style, windowed }) => (
       <form
         role="dialog"
         aria-modal="true"
@@ -111,7 +106,8 @@ export default function BranchDialog({ groups, branch, defaultGroupId, onSave, o
           e.preventDefault();
           void save();
         }}
-        className="animate-popover-in flex max-h-full w-[min(720px,100%)] flex-col overflow-hidden rounded-xl border border-line bg-paper shadow-[0_30px_80px_-24px_rgb(19_41_75/0.6)]"
+        style={style}
+        className={className}
       >
         <div className="flex shrink-0 items-center gap-3 border-b border-line px-5 py-3">
           <span className="flex size-9 items-center justify-center rounded-full bg-ink text-gold">
@@ -138,9 +134,11 @@ export default function BranchDialog({ groups, branch, defaultGroupId, onSave, o
               {t("branches.main")}
             </span>
           )}
-          <button type="button" onClick={onClose} aria-label={t("branches.cancel")} className="rounded-md p-1.5 text-stone-400 hover:bg-ivory hover:text-ink">
-            <X size={18} />
-          </button>
+          {!windowed && (
+            <button type="button" onClick={onClose} aria-label={t("branches.cancel")} className="rounded-md p-1.5 text-stone-400 hover:bg-ivory hover:text-ink">
+              <X size={18} />
+            </button>
+          )}
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
@@ -188,7 +186,7 @@ export default function BranchDialog({ groups, branch, defaultGroupId, onSave, o
                 <label
                   htmlFor={`${id}-active`}
                   title={!isNew && branch.main ? t("branches.dialog.mainActive") : undefined}
-                  className={`flex h-9 items-center gap-2 rounded-md border border-line bg-white px-2.5 text-sm ${!isNew && branch.main ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
+                  className={`flex min-h-9 min-w-0 items-center gap-2 rounded-md border border-line bg-white px-2.5 py-1.5 text-sm leading-5 ${!isNew && branch.main ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
                 >
                   <input
                     id={`${id}-active`}
@@ -196,9 +194,9 @@ export default function BranchDialog({ groups, branch, defaultGroupId, onSave, o
                     checked={f.active}
                     disabled={!isNew && branch.main}
                     onChange={(e) => set("active", e.target.checked)}
-                    className="size-4 accent-ink"
+                    className="size-4 shrink-0 accent-ink"
                   />
-                  {f.active ? t("branches.status.active") : t("branches.status.inactive")}
+                  <span className="min-w-0 break-words">{f.active ? t("branches.status.active") : t("branches.status.inactive")}</span>
                 </label>
               </Field>
             </div>
@@ -250,7 +248,7 @@ export default function BranchDialog({ groups, branch, defaultGroupId, onSave, o
           </button>
         </div>
       </form>
-    </div>,
-    document.body,
+      )}
+    </DialogWindow>
   );
 }

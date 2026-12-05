@@ -121,7 +121,6 @@ export default function PriceList() {
     render: (g) => (g.price ? <span className={strong ? "font-semibold" : "text-stone-600"}>{fmtMoney(g.price[k])}</span> : <span className="text-stone-300">—</span>),
   });
   const columns: Column<GoldType>[] = [
-    { key: "order", header: "#", width: 52, align: "center", sortValue: (g) => g.sortOrder, render: (g) => <span className="text-stone-400 tabular-nums">{g.sortOrder}</span> },
     { key: "code", header: t("common.code"), width: 100, sortValue: (g) => g.code, render: (g) => <span className="font-bold tracking-wide text-gold-deep">{g.code}</span> },
     { key: "name", header: t("common.name"), sortValue: (g) => g.name, render: (g) => <span className="font-medium">{g.name}</span>, title: (g) => g.name, minWidth: 140 },
     {
@@ -154,8 +153,8 @@ export default function PriceList() {
       <section className={`${card} flex min-w-0 flex-1 flex-col overflow-hidden`} aria-busy={busy}>
         <div className="flex shrink-0 items-center gap-1.5 border-b border-line py-2 pr-2 pl-4">
           <ListTitle
-            path={[t("priceList.title")]}
-            subtitle={lastUpdate ? t("priceList.subtitle", { count: rows.length, at: fmtDateTime(lastUpdate) }) : t("priceList.subtitleNone", { count: rows.length })}
+            title={t("priceList.title")}
+            subtitle={lastUpdate ? t("priceList.subtitle", { at: fmtDateTime(lastUpdate) }) : t("priceList.subtitleNone")}
             picked={0}
             onUnpick={() => undefined}
           />

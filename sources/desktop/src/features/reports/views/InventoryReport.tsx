@@ -159,7 +159,7 @@ export default function InventoryReport({ branchId, refreshKey }: LiveReportProp
   ];
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-1 flex-col gap-3">
       <KpiTiles
         items={[
           {
@@ -213,7 +213,7 @@ export default function InventoryReport({ branchId, refreshKey }: LiveReportProp
       <TableCard
         title={t("reports.inventory.table")}
         subtitle={t("reports.rows", { count: rows.length })}
-        className="h-[420px]"
+        className="min-h-[420px] flex-1"
         actions={
           <SearchBox
             value={query}

@@ -38,7 +38,7 @@ export default function SummaryTableReport<Row>({
   defaultSort,
   footer,
   empty,
-  height = "h-[620px]",
+  height = "min-h-[620px]",
   match,
   exportLabel,
   exportFileName,
@@ -51,12 +51,12 @@ export default function SummaryTableReport<Row>({
   }, [match, query, rows]);
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-1 flex-col gap-3">
       <KpiTiles items={kpis} />
       <TableCard
         title={title}
         subtitle={subtitle}
-        className={height}
+        className={`${height} flex-1`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <SearchBox value={query} onChange={setQuery} placeholder={search} className="h-8! max-w-[280px]" />

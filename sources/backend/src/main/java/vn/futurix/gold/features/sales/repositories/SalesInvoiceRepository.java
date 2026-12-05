@@ -28,7 +28,8 @@ public interface SalesInvoiceRepository extends JpaRepository<SalesInvoice, Long
             left join fetch i.saleRule
             left join fetch i.buyRule
             left join fetch i.transferMethod
-            where i.deletedAt is null and b.deletedAt is null
+            where b.deletedAt is null
+              and ((:status = 'ALL' and i.deletedAt is null) or i.status = :status)
               and (:branchId is null or b.id = :branchId)
               and i.invoiceDate >= :from and i.invoiceDate <= :to
               and (:customerId is null or i.customer.id = :customerId)
@@ -40,7 +41,7 @@ public interface SalesInvoiceRepository extends JpaRepository<SalesInvoice, Long
             limit 1000
             """)
     List<SalesInvoice> search(@Param("branchId") Long branchId, @Param("from") LocalDate from, @Param("to") LocalDate to,
-                              @Param("customerId") Long customerId, @Param("pattern") String pattern, @Param("product") String product);
+                              @Param("customerId") Long customerId, @Param("pattern") String pattern, @Param("product") String product, @Param("status") String status);
 
     /**
      * Toàn bộ dòng hóa đơn trong kỳ, kèm đầu hóa đơn, món và nhóm hàng (để lấy tiền vốn).
@@ -52,7 +53,7 @@ public interface SalesInvoiceRepository extends JpaRepository<SalesInvoice, Long
             left join fetch i.customer
             left join fetch l.product p
             left join fetch p.group
-            where i.deletedAt is null
+            where i.deletedAt is null and i.status = 'SETTLED'
               and (:branchId is null or i.branch.id = :branchId)
               and i.invoiceDate >= :from and i.invoiceDate <= :to
             order by i.invoiceDate desc, i.id desc, l.lineNo asc
@@ -61,9 +62,13 @@ public interface SalesInvoiceRepository extends JpaRepository<SalesInvoice, Long
     List<SalesInvoiceLine> reportLines(@Param("branchId") Long branchId, @Param("from") LocalDate from, @Param("to") LocalDate to);
 
     Optional<SalesInvoice> findByUuidAndDeletedAtIsNull(UUID uuid);
+    Optional<SalesInvoice> findByUuid(UUID uuid);
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select i from SalesInvoice i where i.uuid = :id and i.deletedAt is null")
+    Optional<SalesInvoice> lockInvoice(@Param("id") UUID id);
 
     /** Hóa đơn chưa xóa của chi nhánh trong một ngày (chốt ca). */
-    @Query("select i from SalesInvoice i where i.deletedAt is null and i.branch.id = :branchId and i.invoiceDate = :date")
+    @Query("select i from SalesInvoice i where i.deletedAt is null and i.status = 'SETTLED' and i.branch.id = :branchId and i.invoiceDate = :date")
     List<SalesInvoice> ofDay(@Param("branchId") Long branchId, @Param("date") LocalDate date);
 
     /** Có hóa đơn (chưa xóa) dùng định khoản này làm hình thức bán / mua. */
@@ -74,8 +79,8 @@ public interface SalesInvoiceRepository extends JpaRepository<SalesInvoice, Long
     @Query("select count(i) > 0 from SalesInvoice i where i.deletedAt is null and i.transferMethod.id = :methodId")
     boolean usesMethod(@Param("methodId") Long methodId);
 
-    /** Số hóa đơn lớn nhất có đầu `prefix` (vd. "HD2612-") trong chi nhánh, kể cả hóa đơn đã xóa. */
-    @Query(value = "select max(invoice_no) from sales.invoices where branch_id = :branchId and invoice_no like :prefix || '%'", nativeQuery = true)
+    /** Số hóa đơn lớn nhất dạng `prefix` + 4 số (vd. "HD2612" → HD26120001) trong chi nhánh, kể cả hóa đơn đã xóa. */
+    @Query(value = "select max(invoice_no) from sales.invoices where branch_id = :branchId and invoice_no ~ ('^' || :prefix || '[0-9]{4}$')", nativeQuery = true)
     String maxInvoiceNo(@Param("branchId") Long branchId, @Param("prefix") String prefix);
 
     /** Khóa đánh số hóa đơn của chi nhánh tới hết transaction. */

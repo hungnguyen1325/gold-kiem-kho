@@ -50,6 +50,8 @@ import java.util.stream.Stream;
 public class SalesInvoiceService {
 
     private final SalesInvoiceRepository invoiceRepository;
+    private final vn.futurix.gold.features.finance.repositories.CashVoucherRepository voucherRepository;
+    private final vn.futurix.gold.common.util.DocNumbers docNumbers;
     private final ProductRepository productRepository;
     private final BranchRepository branchRepository;
     private final WarehouseRepository warehouseRepository;
@@ -62,12 +64,13 @@ public class SalesInvoiceService {
 
     /** Tìm hóa đơn (không kèm dòng). Mọi tham số có thể null. */
     @Transactional(readOnly = true)
-    public List<SalesInvoiceResponse> search(UUID branchId, LocalDate from, LocalDate to, UUID customerId, String product, String keyword) {
+    public List<SalesInvoiceResponse> search(UUID branchId, LocalDate from, LocalDate to, UUID customerId, String product, String keyword, String status) {
+        if (!Set.of("ALL", "PENDING", "SETTLED", "DELETED").contains(status)) throw ApiException.unprocessable("Trạng thái hóa đơn không hợp lệ");
         Long branch = branchId == null ? null : findBranch(branchId).getId();
         Long customer = customerId == null ? null : customerRepository.findByUuidAndDeletedAtIsNull(customerId)
                 .orElseThrow(() -> ApiException.notFound("Không tìm thấy khách hàng")).getId();
         List<SalesInvoice> invoices = invoiceRepository.search(branch, from == null ? LocalDate.of(1900, 1, 1) : from,
-                to == null ? LocalDate.of(9999, 12, 31) : to, customer, Texts.likePattern(keyword), Texts.likePattern(product));
+                to == null ? LocalDate.of(9999, 12, 31) : to, customer, Texts.likePattern(keyword), Texts.likePattern(product), status);
         Map<Long, String> names = accountNames.namesOf(invoices.stream()
                 .flatMap(i -> Stream.of(i.getCreatedBy(), i.getUpdatedBy())).filter(Objects::nonNull).toList());
         return invoices.stream().map(i -> SalesInvoiceResponse.of(i, names, false)).toList();
@@ -75,7 +78,7 @@ public class SalesInvoiceService {
 
     @Transactional(readOnly = true)
     public SalesInvoiceResponse get(UUID id) {
-        return toResponse(find(id));
+        return toResponse(invoiceRepository.findByUuid(id).orElseThrow(() -> ApiException.notFound("Không tìm thấy hóa đơn")));
     }
 
     /** Toàn bộ dòng hóa đơn trong kỳ cho báo cáo bán hàng (kèm tiền vốn từng món). */
@@ -108,7 +111,8 @@ public class SalesInvoiceService {
         if (!request.branchId().equals(invoice.getBranch().getUuid())) {
             throw ApiException.unprocessable("Không thể chuyển hóa đơn sang chi nhánh khác");
         }
-        restoreStock(invoice);
+        if (!"PENDING".equals(invoice.getStatus())) throw ApiException.conflict("Hóa đơn đã thu chi không được sửa. "
+                + "Hãy xóa phiếu thu/chi của hóa đơn trong Sổ quỹ để hóa đơn trở về trạng thái treo rồi sửa.");
         invoice.getLines().clear();
         // Xóa dòng cũ trước khi thêm dòng mới (Hibernate thêm trước, xóa sau: trùng số dòng).
         invoiceRepository.flush();
@@ -118,12 +122,101 @@ public class SalesInvoiceService {
         return toResponse(invoiceRepository.saveAndFlush(invoice));
     }
 
-    /** Xóa mềm; các món đã bán trên hóa đơn trở lại trong kho. */
+    /**
+     * Xóa mềm hóa đơn treo. Hóa đơn đã thu chi không xóa được: phải xóa phiếu thu/chi của nó trước
+     * (hóa đơn trở về treo, xem {@link #unsettle}). Hóa đơn treo chưa trừ kho nên không phải hoàn kho.
+     */
     @Transactional
     public void delete(UUID id) {
         SalesInvoice invoice = find(id);
-        restoreStock(invoice);
+        if (!"PENDING".equals(invoice.getStatus())) {
+            throw ApiException.conflict("Hóa đơn " + invoice.getInvoiceNo() + " đã thu chi, không được xóa. "
+                    + "Hãy xóa phiếu thu/chi của hóa đơn trong Sổ quỹ để hóa đơn trở về trạng thái treo.");
+        }
+        invoice.setStatus("DELETED");
         invoice.softDelete(currentAccount.currentAccountId());
+        invoiceRepository.saveAndFlush(invoice);
+    }
+
+    /** Confirm payment and stock movement together, once, under invoice/product locks. */
+    @Transactional
+    public SalesInvoiceResponse settle(UUID id, vn.futurix.gold.features.sales.dtos.SettleInvoiceRequest request) {
+        SalesInvoice invoice = find(id);
+        if (!"PENDING".equals(invoice.getStatus())) throw ApiException.conflict("Hóa đơn đã được thu chi");
+        PaymentMethod method = methodRepository.findByUuidAndDeletedAtIsNull(request.paymentMethodId())
+                .orElseThrow(() -> ApiException.unprocessable("Tài khoản thu chi không tồn tại"));
+        if (!Boolean.TRUE.equals(method.getIsActive())) throw ApiException.unprocessable("Tài khoản thu chi đã ngừng hoạt động");
+        if (method.getKind() == vn.futurix.gold.features.finance.enums.PaymentKind.BANK &&
+                (Texts.blankToNull(method.getBankName()) == null || Texts.blankToNull(method.getAccountNumber()) == null))
+            throw ApiException.unprocessable("Vui lòng chọn tài khoản ngân hàng cụ thể, không dùng hình thức chuyển khoản chung");
+        String employeeName = responsibleEmployee.requireName(request.employeeId());
+        if (method.getKind() == vn.futurix.gold.features.finance.enums.PaymentKind.BANK &&
+                (method.getPostingRule() == null || !Boolean.TRUE.equals(method.getPostingRule().getIsActive())))
+            throw ApiException.unprocessable("Định khoản tự động của tài khoản ngân hàng chưa có hoặc đã ngừng hoạt động");
+        List<Long> ids = invoice.getLines().stream().filter(l -> l.getKind() == InvoiceLineKind.SELL)
+                .map(l -> l.getProduct().getId()).sorted().toList();
+        Map<Long, Product> products = ids.isEmpty() ? Map.of() : productRepository.lockByIds(ids).stream()
+                .collect(Collectors.toMap(Product::getId, Function.identity()));
+        for (SalesInvoiceLine line : invoice.getLines()) {
+            if (line.getKind() != InvoiceLineKind.SELL) continue;
+            Product product = products.get(line.getProduct().getId());
+            checkSellable(product, invoice.getBranch().getId(), line.getLineNo());
+            if (invoice.getSellWarehouse() != null && (product.getWarehouse() == null ||
+                    !product.getWarehouse().getId().equals(invoice.getSellWarehouse().getId())))
+                throw ApiException.conflict("Món hàng không còn ở kho bán đã chọn");
+            product.setStatus(ProductStatus.SOLD);
+            product.setUpdatedBy(currentAccount.currentAccountId());
+        }
+        BigDecimal amount = invoice.getNetAmount().abs();
+        boolean cash = method.getKind() == vn.futurix.gold.features.finance.enums.PaymentKind.CASH;
+        invoice.setCashAmount(cash ? amount : BigDecimal.ZERO);
+        invoice.setTransferAmount(cash ? BigDecimal.ZERO : amount);
+        invoice.setTransferMethod(cash ? null : method);
+        invoice.setSettlementMethod(method);
+        invoice.setStatus("SETTLED");
+        invoice.setSettledAt(java.time.OffsetDateTime.now(java.time.ZoneId.of("Asia/Bangkok")));
+        invoice.setUpdatedBy(currentAccount.currentAccountId());
+        // Equal-value exchanges still require confirmation, but have no cash movement.
+        if (amount.signum() > 0) {
+            var v = new vn.futurix.gold.features.finance.entities.CashVoucher();
+            boolean receipt = invoice.getNetAmount().signum() > 0;
+            v.setBranch(invoice.getBranch());
+            v.setInvoiceId(invoice.getUuid());
+            v.setKind(receipt ? vn.futurix.gold.features.finance.enums.VoucherKind.RECEIPT : vn.futurix.gold.features.finance.enums.VoucherKind.PAYMENT);
+            v.setVoucherDate(invoice.getInvoiceDate());
+            v.setTransactionTime(invoice.getTransactionTime());
+            v.setPaymentMethod(method);
+            v.setPostingRule(method.getPostingRule());
+            v.setAmount(amount);
+            v.setEmployeeId(request.employeeId());
+            v.setEmployeeName(employeeName);
+            v.setPartnerName(invoice.getCustomerName());
+            v.setReason("Thu chi hóa đơn " + invoice.getInvoiceNo());
+            v.setNote(invoice.getNote());
+            v.setVoucherNo(docNumbers.next("finance.cash_vouchers", "voucher_no", receipt ? 18001 : 18002,
+                    invoice.getBranch().getId(), receipt ? "PT" : "PC", v.getVoucherDate()));
+            v.createdBy(currentAccount.currentAccountId());
+            voucherRepository.saveAndFlush(v);
+        }
+        return toResponse(invoiceRepository.saveAndFlush(invoice));
+    }
+
+    /**
+     * Phiếu thu/chi của hóa đơn bị xóa: hóa đơn trở về treo. Các món đã bán trả lại kho,
+     * bỏ tài khoản thu chi đã chốt; hóa đơn lại sửa / xóa / thu chi được như mới lập.
+     */
+    @Transactional
+    public void unsettle(UUID invoiceId) {
+        SalesInvoice invoice = invoiceRepository.lockInvoice(invoiceId).orElse(null);
+        if (invoice == null || !"SETTLED".equals(invoice.getStatus())) return;
+        restoreStock(invoice);
+        invoice.setStatus("PENDING");
+        invoice.setSettledAt(null);
+        invoice.setSettlementMethod(null);
+        invoice.setTransferMethod(null);
+        invoice.setTransferAmount(BigDecimal.ZERO);
+        invoice.setCashAmount(BigDecimal.ZERO);
+        invoice.setUpdatedBy(currentAccount.currentAccountId());
         invoiceRepository.saveAndFlush(invoice);
     }
 
@@ -145,13 +238,12 @@ public class SalesInvoiceService {
         invoice.setEmployeeId(request.employeeId());
         invoice.setEmployeeName(responsibleEmployee.requireName(request.employeeId()));
         invoice.setStaffName(invoice.getEmployeeName());
-        invoice.setSaleRule(rule(request.saleRuleId(), "BTS", "Hình thức bán"));
-        invoice.setBuyRule(rule(request.buyRuleId(), "MTS", "Hình thức mua"));
+        invoice.setSaleRule(null);
+        invoice.setBuyRule(null);
         invoice.setSellWarehouse(findWarehouse(request.sellWarehouseId(), branchId, "Kho bán"));
         invoice.setBuyWarehouse(findWarehouse(request.buyWarehouseId(), branchId, "Kho mua"));
         invoice.setNote(Texts.blankToNull(request.note()));
-        invoice.setTransferMethod(request.transferMethodId() == null ? null : methodRepository.findByUuidAndDeletedAtIsNull(request.transferMethodId())
-                .orElseThrow(() -> ApiException.unprocessable("Hình thức thanh toán không tồn tại hoặc đã bị xóa")));
+        invoice.setTransferMethod(null);
     }
 
     /** Tạo các dòng, bán các món (khóa ghi, kiểm tra còn trong kho) và tính tiền của hóa đơn. */
@@ -190,8 +282,7 @@ public class SalesInvoiceService {
             if (l.kind() == InvoiceLineKind.SELL) {
                 Product p = products.get(l.productId());
                 checkSellable(p, branchId, no);
-                p.setStatus(ProductStatus.SOLD);
-                p.setUpdatedBy(userId);
+
                 line.setProduct(p);
                 line.setCode(p.getCode());
                 line.setSubCode(p.getSubCode());
@@ -244,7 +335,7 @@ public class SalesInvoiceService {
             throw ApiException.unprocessable("Trừ hao vượt tiền hàng mua vào");
         }
         BigDecimal net = sell.subtract(discount).subtract(buy.subtract(wastage));
-        BigDecimal transfer = orZero(request.transferAmount());
+        BigDecimal transfer = BigDecimal.ZERO;
         if (transfer.compareTo(net.abs()) > 0) {
             throw ApiException.unprocessable("Tiền chuyển khoản vượt số tiền phải " + (net.signum() < 0 ? "trả khách" : "thu"));
         }
@@ -260,7 +351,7 @@ public class SalesInvoiceService {
             invoice.setTransferMethod(null);
         }
         invoice.setTransferAmount(transfer);
-        invoice.setCashAmount(net.abs().subtract(transfer));
+        invoice.setCashAmount(BigDecimal.ZERO);
     }
 
     /** Không bán âm: món phải còn, đúng chi nhánh, đang trong kho. */
@@ -292,10 +383,10 @@ public class SalesInvoiceService {
         }
     }
 
-    /** HD<yyMM>-<4 số>, nối tiếp số lớn nhất của tháng trong chi nhánh (khóa theo chi nhánh để không trùng). */
+    /** HD<yyMM><4 số> (10 ký tự, vd. HD26120001), nối tiếp số lớn nhất của tháng trong chi nhánh (khóa theo chi nhánh để không trùng). */
     private String nextNumber(Long branchId, LocalDate date) {
         invoiceRepository.lockNumbering(branchId);
-        String prefix = "HD" + date.format(DateTimeFormatter.ofPattern("yyMM")) + "-";
+        String prefix = "HD" + date.format(DateTimeFormatter.ofPattern("yyMM"));
         String max = invoiceRepository.maxInvoiceNo(branchId, prefix);
         int seq = 1;
         if (max != null) {
@@ -331,7 +422,7 @@ public class SalesInvoiceService {
     }
 
     private SalesInvoice find(UUID id) {
-        return invoiceRepository.findByUuidAndDeletedAtIsNull(id)
+        return invoiceRepository.lockInvoice(id)
                 .orElseThrow(() -> ApiException.notFound("Không tìm thấy hóa đơn"));
     }
 

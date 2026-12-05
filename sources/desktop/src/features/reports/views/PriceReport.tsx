@@ -115,7 +115,7 @@ export default function PriceReport({ period, refreshKey }: ReportProps) {
   }));
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-end gap-3 rounded-lg border border-line bg-paper px-3.5 py-2.5">
         <label className="flex flex-col gap-1">
           <span className="text-[11px] font-medium text-stone-500">{t("reports.price.type")}</span>
@@ -185,7 +185,7 @@ export default function PriceReport({ period, refreshKey }: ReportProps) {
         )}
       </ChartCard>
 
-      <TableCard title={t("reports.price.table")} subtitle={t("reports.rows", { count: points.length })} className="h-[360px]">
+      <TableCard title={t("reports.price.table")} subtitle={t("reports.rows", { count: points.length })} className="min-h-[360px] flex-1">
         <DataTable
           rows={points}
           columns={columns}

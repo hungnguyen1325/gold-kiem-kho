@@ -191,7 +191,7 @@ export default function SalesSummaryReport({ branchId, period, refreshKey }: Rep
   ];
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-1 flex-col gap-3">
       <KpiTiles
         items={[
           {
@@ -268,7 +268,7 @@ export default function SalesSummaryReport({ branchId, period, refreshKey }: Rep
       <TableCard
         title={t("reports.summary.itemsTable")}
         subtitle={t("reports.rows", { count: products.length })}
-        className="h-[420px]"
+        className="min-h-[420px] flex-1"
         actions={
           <SearchBox
             value={productQuery}

@@ -54,6 +54,8 @@ export interface PaymentMethod {
   name: string;
   kind: PaymentKind;
   bankName: string | null;
+  /** Mã ngân hàng VietQR (BIN 6 số): có thì tạo được mã QR chuyển khoản. */
+  bankBin: string | null;
   accountNumber: string | null;
   accountHolder: string | null;
   postingRuleId: string | null;
@@ -67,6 +69,7 @@ export interface PaymentMethodInput {
   name: string;
   kind: PaymentKind;
   bankName: string | null;
+  bankBin: string | null;
   accountNumber: string | null;
   accountHolder: string | null;
   postingRuleId: string | null;
@@ -79,6 +82,7 @@ export type VoucherKind = "RECEIPT" | "PAYMENT";
 
 /** Phiếu thu (PT…) / phiếu chi (PC…). */
 export interface CashVoucher {
+  invoiceId?: string | null;
   id: string;
   voucherNo: string;
   branchId: string;

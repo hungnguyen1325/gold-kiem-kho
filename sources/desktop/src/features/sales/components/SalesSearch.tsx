@@ -27,6 +27,7 @@ interface SalesSearchProps {
 }
 
 interface Filters {
+  status: "ALL" | "PENDING" | "SETTLED" | "DELETED";
   from: string;
   to: string;
   keyword: string;
@@ -40,7 +41,7 @@ const monthStart = (offset = 0) => {
   const d = new Date();
   return new Date(d.getFullYear(), d.getMonth() + offset, 1);
 };
-const blank = (): Filters => ({ from: localToday(), to: localToday(), keyword: "", product: "" });
+const blank = (): Filters => ({ status: "ALL", from: localToday(), to: localToday(), keyword: "", product: "" });
 
 /** Khoảng ngày bấm nhanh. */
 const RANGES = [
@@ -183,7 +184,7 @@ export default function SalesSearch(p: SalesSearchProps) {
                   <thead>
                     <tr>
                       <th className={`${th} w-10 text-center`}>#</th>
-                      <th className={`${th} text-left`}>{t("sales.search.col.no")}</th>
+                      <th className={`${th} text-left`}>{t("sales.search.col.no")}</th><th className={th}>Trạng thái</th>
                       <th className={`${th} text-left`}>{t("sales.search.col.date")}</th>
                       <th className={`${th} text-left`}>{t("sales.search.col.type")}</th>
                       <th className={`${th} text-left`}>{t("sales.customer")}</th>
@@ -221,7 +222,7 @@ export default function SalesSearch(p: SalesSearchProps) {
                           className={`cursor-pointer ${on ? "bg-gold/20" : i % 2 ? "bg-ivory/30 hover:bg-gold/5" : "bg-white hover:bg-gold/5"}`}
                         >
                           <td className={`${td} text-center text-stone-400 tabular-nums`}>{i + 1}</td>
-                          <td className={`${td} font-semibold tracking-wide tabular-nums`}>{r.invoiceNo}</td>
+                          <td className={`${td} font-semibold tracking-wide tabular-nums`}>{r.invoiceNo}</td><td className={td}>{r.status === "SETTLED" ? "Đã thu chi" : r.status === "DELETED" ? "Đã xóa" : "Hóa đơn treo"}</td>
                           <td className={`${td} tabular-nums`}>{fmtTransactionDate(r.invoiceDate, r.transactionTime)}</td>
                           <td className={td}>
                             <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${TYPE_TONE[type]}`}>{t(`sales.type.${type}`)}</span>
@@ -453,7 +454,8 @@ export default function SalesSearch(p: SalesSearchProps) {
           <IconActionNew ink={PAPER} />
           {t("sales.action.new")}
         </button>
-        <DocumentSearchActions path={"/sales-invoices"} selected={selected && detail ? { ...detail, date: detail.invoiceDate } : null} disabled={loading || detailLoading} onChanged={() => search(fRef.current)} onEdit={() => detail && p.onEdit(detail)} />
+        <select aria-label="Trạng thái hóa đơn" value={f.status} onChange={e => { const next = { ...f, status: e.target.value as Filters["status"] }; apply(next); void search(next); }} className={box}><option value="ALL">Hóa đơn chưa xóa</option><option value="PENDING">Hóa đơn treo</option><option value="SETTLED">Đã thu chi</option><option value="DELETED">Đã xóa</option></select>
+        <DocumentSearchActions path={"/sales-invoices"} selected={selected && detail ? { ...detail, date: detail.invoiceDate } : null} disabled={loading || detailLoading || detail?.status !== "PENDING"} onChanged={() => search(fRef.current)} onEdit={() => detail && p.onEdit(detail)} />
         <Bar onClick={open} disabled={!detail} title={`${t("sales.search.open")} (Enter)`}>
           <IconActionSearch ink={INK} />
           {t("sales.search.open")}

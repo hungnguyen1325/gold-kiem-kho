@@ -33,8 +33,8 @@ public class SalesInvoiceController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) UUID customerId,
             @RequestParam(required = false) String product,
-            @RequestParam(required = false) String keyword) {
-        return ResponseEntity.ok(Success.of(invoiceService.search(branchId, from, to, customerId, product, keyword)));
+            @RequestParam(required = false) String keyword, @RequestParam(defaultValue = "ALL") String status) {
+        return ResponseEntity.ok(Success.of(invoiceService.search(branchId, from, to, customerId, product, keyword, status)));
     }
 
     /** Toàn bộ dòng hóa đơn trong kỳ (kèm tiền vốn từng món) cho báo cáo bán hàng. */
@@ -62,6 +62,12 @@ public class SalesInvoiceController {
     public ResponseEntity<Success<SalesInvoiceResponse>> update(@PathVariable UUID id, @Valid @RequestBody SalesInvoiceRequest request) {
         SalesInvoiceResponse updated = invoiceService.update(id, request);
         return ResponseEntity.ok(Success.of("Đã cập nhật hóa đơn " + updated.invoiceNo(), updated));
+    }
+
+    @PostMapping("/{id}/settle")
+    public ResponseEntity<Success<SalesInvoiceResponse>> settle(@PathVariable UUID id,
+            @Valid @RequestBody vn.futurix.gold.features.sales.dtos.SettleInvoiceRequest request) {
+        return ResponseEntity.ok(Success.of(invoiceService.settle(id, request)));
     }
 
     @DeleteMapping("/{id}")

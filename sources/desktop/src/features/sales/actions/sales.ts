@@ -54,6 +54,8 @@ export interface SalesInvoiceLine extends Omit<SalesInvoiceLineInput, "productId
 
 /** Khớp SalesInvoiceResponse; `lines` chỉ có khi lấy một hóa đơn. */
 export interface SalesInvoice {
+  status: "PENDING" | "SETTLED" | "DELETED";
+  settledAt?: string | null;
   id: string;
   invoiceNo: string;
   branchId: string;
@@ -91,6 +93,7 @@ export interface SalesInvoice {
 }
 
 export interface SalesInvoiceQuery {
+  status?: "ALL" | "PENDING" | "SETTLED" | "DELETED";
   branchId?: string | null;
   from?: string | null;
   to?: string | null;
@@ -108,7 +111,7 @@ export function lookupProduct(branchId: string, code: string): Promise<Product> 
 
 /** Tìm hóa đơn (không kèm dòng), mới nhất trước; tối đa 1000. */
 export function fetchInvoices(query: SalesInvoiceQuery = {}): Promise<SalesInvoice[]> {
-  const q = Object.entries(query).filter((e): e is [string, string] => !!e[1] && !!String(e[1]).trim());
+  const q = Object.entries({ status: "SETTLED", ...query }).filter((e): e is [string, string] => !!e[1] && !!String(e[1]).trim());
   return authRequest<SalesInvoice[]>(q.length ? `/sales-invoices?${new URLSearchParams(q)}` : "/sales-invoices");
 }
 

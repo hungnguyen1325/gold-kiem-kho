@@ -14,6 +14,7 @@ import vn.futurix.gold.features.auth.repositories.AccountRepository;
 import vn.futurix.gold.features.auth.services.CurrentAccountService;
 import vn.futurix.gold.features.employee.dtos.EmployeeRequest;
 import vn.futurix.gold.features.employee.dtos.EmployeeResponse;
+import vn.futurix.gold.features.employee.dtos.ProfileRequest;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -80,7 +81,7 @@ public class EmployeeService {
         AccountProfile p = new AccountProfile();
         p.setId(a.getId());
         p.setCreatedAt(now);
-        apply(p, r, now);
+        apply(p, r.profile(), now);
         profileRepository.save(p);
         return EmployeeResponse.of(a, p, me);
     }
@@ -96,13 +97,8 @@ public class EmployeeService {
         a.setStatus(r.status());
         a.setUpdatedAt(now);
         a.setUpdatedBy(accountRepository.getReferenceById(me));
-        AccountProfile p = profileRepository.findById(a.getId()).orElseGet(() -> {
-            AccountProfile created = new AccountProfile();
-            created.setId(a.getId());
-            created.setCreatedAt(now);
-            return created;
-        });
-        apply(p, r, now);
+        AccountProfile p = profileOf(a.getId(), now);
+        apply(p, r.profile(), now);
         profileRepository.save(p);
         return EmployeeResponse.of(a, p, me);
     }
@@ -115,6 +111,46 @@ public class EmployeeService {
         a.setPassword(passwordEncoder.encode(password));
         a.setUpdatedAt(OffsetDateTime.now());
         a.setUpdatedBy(accountRepository.getReferenceById(me));
+    }
+
+    /** Hồ sơ của người đang đăng nhập. */
+    @Transactional(readOnly = true)
+    public EmployeeResponse myProfile() {
+        Long me = currentAccountService.currentAccountId();
+        Account a = accountRepository.getReferenceById(me);
+        return EmployeeResponse.of(a, profileRepository.findById(me).orElse(null), me);
+    }
+
+    /** Tự sửa hồ sơ: chỉ thông tin cá nhân, không đổi tên đăng nhập / trạng thái. */
+    @Transactional
+    public EmployeeResponse updateMyProfile(ProfileRequest r) {
+        Long me = currentAccountService.currentAccountId();
+        Account a = accountRepository.getReferenceById(me);
+        OffsetDateTime now = OffsetDateTime.now();
+        a.setUpdatedAt(now);
+        a.setUpdatedBy(a);
+        AccountProfile p = profileOf(me, now);
+        apply(p, r, now);
+        profileRepository.save(p);
+        return EmployeeResponse.of(a, p, me);
+    }
+
+    /** Tự đổi mật khẩu: phải đúng mật khẩu hiện tại, mật khẩu mới khác mật khẩu cũ. */
+    @Transactional
+    public void changeMyPassword(String currentPassword, String newPassword) {
+        Long me = currentAccountService.currentAccountId();
+        checkPassword(newPassword);
+        if (newPassword.equals(currentPassword)) {
+            throw ApiException.unprocessable("Mật khẩu mới phải khác mật khẩu hiện tại");
+        }
+        // bcrypt tốn CPU: chỉ so mật khẩu hiện tại sau khi các kiểm tra rẻ đã qua.
+        Account a = accountRepository.getReferenceById(me);
+        if (currentPassword == null || !passwordEncoder.matches(currentPassword, a.getPassword())) {
+            throw ApiException.unprocessable("Mật khẩu hiện tại không đúng");
+        }
+        a.setPassword(passwordEncoder.encode(newPassword));
+        a.setUpdatedAt(OffsetDateTime.now());
+        a.setUpdatedBy(a);
     }
 
     @Transactional
@@ -143,7 +179,17 @@ public class EmployeeService {
         }
     }
 
-    private static void apply(AccountProfile p, EmployeeRequest r, OffsetDateTime now) {
+    /** Hồ sơ của tài khoản; chưa có thì tạo mới (chưa lưu). */
+    private AccountProfile profileOf(Long accountId, OffsetDateTime now) {
+        return profileRepository.findById(accountId).orElseGet(() -> {
+            AccountProfile created = new AccountProfile();
+            created.setId(accountId);
+            created.setCreatedAt(now);
+            return created;
+        });
+    }
+
+    private static void apply(AccountProfile p, ProfileRequest r, OffsetDateTime now) {
         p.setFullName(r.fullName().trim());
         p.setPhone(Texts.blankToNull(r.phone()));
         p.setEmail(Texts.blankToNull(r.email()));

@@ -18,12 +18,12 @@ interface BranchTableProps {
   onCheckAll: (on: boolean) => void;
 }
 
-/** "Danh sách chi nhánh" trên DataTable: chỉ khai báo cột. Chi nhánh ngừng hoạt động hiện mờ. */
-export default function BranchTable({ rows, groups, activeId, onActivate, checked, onCheck, onCheckAll }: BranchTableProps) {
+/** Cột của bảng chi nhánh (dùng cả khi xuất Excel). */
+export function useBranchColumns(groups: BranchGroup[]): Column<Branch>[] {
   const { t } = useTranslation();
   const groupName = (id: string | null) => (id ? groupPath(groups, id).join(" › ") : "");
 
-  const columns: Column<Branch>[] = [
+  return [
     { key: "code", header: t("branches.col.code"), width: 120, sortValue: (b) => b.code, render: (b) => <span className="font-semibold tracking-wide">{b.code}</span> },
     {
       key: "name",
@@ -36,6 +36,7 @@ export default function BranchTable({ rows, groups, activeId, onActivate, checke
         </span>
       ),
       title: (b) => (b.main ? `${b.name} (${t("branches.main")})` : b.name),
+      excel: (b) => (b.main ? `${b.name} (${t("branches.main")})` : b.name),
     },
     {
       key: "group",
@@ -44,6 +45,7 @@ export default function BranchTable({ rows, groups, activeId, onActivate, checke
       sortValue: (b) => groupName(b.groupId),
       render: (b) => (b.groupId ? <span className="text-stone-600">{groupName(b.groupId)}</span> : <span className="text-stone-400">{t("branches.noGroup")}</span>),
       title: (b) => groupName(b.groupId),
+      excel: (b) => groupName(b.groupId),
     },
     { key: "phone", header: t("branches.col.phone"), width: 124, sortValue: (b) => b.phone, render: (b) => <span className="text-stone-600 tabular-nums">{b.phone}</span> },
     { key: "email", header: t("branches.col.email"), width: 190, sortValue: (b) => b.email, render: (b) => <span className="text-stone-600">{b.email}</span>, title: (b) => b.email },
@@ -78,6 +80,12 @@ export default function BranchTable({ rows, groups, activeId, onActivate, checke
       title: (b) => fmtDateTime(b.updatedAt),
     },
   ];
+}
+
+/** "Danh sách chi nhánh" trên DataTable: chỉ khai báo cột. Chi nhánh ngừng hoạt động hiện mờ. */
+export default function BranchTable({ rows, groups, activeId, onActivate, checked, onCheck, onCheckAll }: BranchTableProps) {
+  const { t } = useTranslation();
+  const columns = useBranchColumns(groups);
 
   return (
     <DataTable

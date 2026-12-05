@@ -197,9 +197,13 @@ public class AccountingService {
     }
 
     private void applyMethod(PaymentMethod m, PaymentMethodRequest r) {
+        if (r.kind() == vn.futurix.gold.features.finance.enums.PaymentKind.BANK && r.postingRuleId() == null)
+            throw ApiException.unprocessable("Tài khoản ngân hàng phải gắn định khoản tự động");
         m.setName(r.name().trim());
         m.setKind(r.kind());
+        boolean bank = r.kind() == vn.futurix.gold.features.finance.enums.PaymentKind.BANK;
         m.setBankName(Texts.blankToNull(r.bankName()));
+        m.setBankBin(bank ? Texts.blankToNull(r.bankBin()) : null);
         m.setAccountNumber(Texts.blankToNull(r.accountNumber()));
         m.setAccountHolder(Texts.blankToNull(r.accountHolder()));
         m.setNote(Texts.blankToNull(r.note()));

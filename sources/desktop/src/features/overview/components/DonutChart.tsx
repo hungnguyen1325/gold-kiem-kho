@@ -1,3 +1,4 @@
+import { Cell, Pie, PieChart } from "recharts";
 import { fmtPercent } from "../lib/format";
 
 export interface DonutSlice {
@@ -7,8 +8,7 @@ export interface DonutSlice {
   color: string;
 }
 
-const R = 74;
-const C = 2 * Math.PI * R;
+const SIZE = 160;
 
 /** Biểu đồ vòng cho tỷ trọng tồn kho; chú giải kèm giá trị và phần trăm. */
 export default function DonutChart({
@@ -24,40 +24,33 @@ export default function DonutChart({
 }) {
   if (total <= 0) return null;
 
-  let offset = 0;
-  const segments = slices.map((s) => {
-    const length = (s.value / total) * C;
-    const gap = slices.length > 1 ? 2 : 0;
-    const segment = { ...s, dash: Math.max(0, length - gap), offset: -offset };
-    offset += length;
-    return segment;
-  });
-
   return (
     <div className="flex h-[230px] flex-col items-center justify-center gap-5 sm:flex-row">
-      <svg viewBox="0 0 200 200" className="size-40 shrink-0">
-        <circle cx={100} cy={100} r={R} fill="none" stroke="#F5F0E6" strokeWidth={22} />
-        {segments.map((s) => (
-          <circle
-            key={s.id}
-            cx={100}
-            cy={100}
-            r={R}
-            fill="none"
-            stroke={s.color}
-            strokeWidth={22}
-            strokeDasharray={`${s.dash} ${C - s.dash}`}
-            strokeDashoffset={s.offset}
-            transform="rotate(-90 100 100)"
-          />
-        ))}
-        <text x={100} y={96} textAnchor="middle" fontSize={19} fontWeight={650} fill="#13294B">
-          {format(total)}
-        </text>
-        <text x={100} y={115} textAnchor="middle" fontSize={10} fill="#78716C">
-          {centerLabel}
-        </text>
-      </svg>
+      <div className="relative size-40 shrink-0">
+        <PieChart width={SIZE} height={SIZE}>
+          {/* Vòng nền, rồi các phần theo chiều kim đồng hồ từ đỉnh. */}
+          <Pie data={[{ value: 1 }]} dataKey="value" innerRadius={50} outerRadius={68} fill="#F5F0E6" stroke="none" isAnimationActive={false} />
+          <Pie
+            data={slices}
+            dataKey="value"
+            nameKey="label"
+            innerRadius={50}
+            outerRadius={68}
+            startAngle={90}
+            endAngle={-270}
+            paddingAngle={slices.length > 1 ? 1.5 : 0}
+            stroke="none"
+          >
+            {slices.map((s) => (
+              <Cell key={s.id} fill={s.color} />
+            ))}
+          </Pie>
+        </PieChart>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-[15px] leading-tight font-semibold text-ink tabular-nums">{format(total)}</span>
+          <span className="text-[9px] text-stone-500">{centerLabel}</span>
+        </div>
+      </div>
 
       <ul className="w-full min-w-0 flex-1 space-y-1.5">
         {slices.map((s) => (

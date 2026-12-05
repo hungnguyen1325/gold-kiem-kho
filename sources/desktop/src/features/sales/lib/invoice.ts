@@ -73,6 +73,7 @@ export function invoiceOf(r: SalesInvoice, customer: Customer | null): Invoice {
     docNo: r.invoiceNo,
     date: r.invoiceDate,
     transactionTime: r.transactionTime,
+    settlementStatus: r.status,
     staff: r.staffName ?? "",
     employeeId: r.employeeId,
     createdBy: r.createdBy,

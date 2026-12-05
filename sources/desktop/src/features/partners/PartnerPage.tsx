@@ -4,10 +4,12 @@ import { useTranslation } from "react-i18next";
 import AddButton from "../../components/ui/AddButton";
 import CodeGroupDialog from "../../components/ui/CodeGroupDialog";
 import DataTable, { type Column } from "../../components/ui/DataTable";
+import ExportMenu from "../../components/ui/ExportMenu";
 import FlatGroupTree from "../../components/ui/FlatGroupTree";
 import ListTitle from "../../components/ui/ListTitle";
 import PageStatus from "../../components/ui/PageStatus";
 import SearchBox from "../../components/ui/SearchBox";
+import { exportTable } from "../../components/ui/tableExcel";
 import ToolButton from "../../components/ui/ToolButton";
 import TreeToggle from "../../components/ui/TreeToggle";
 import { useToast } from "../../components/ui/Toast";
@@ -112,6 +114,8 @@ export default function PartnerPage<T extends PartnerRow, I>({ kind, api, groupA
 
   const active = rowsAll.find((r) => r.id === activeId) ?? null;
   const picked = rows.filter((r) => checked.has(r.id));
+  // Xuất "toàn bộ": mọi dòng của chi nhánh đang chọn trên header (bỏ qua nhóm và từ khóa).
+  const all = rowsAll.filter((r) => !headerId || r.branchId === headerId);
   const toDelete = picked.length ? picked : active ? [active] : [];
   const usable = branches.filter((b) => b.active);
   const suggestBranch = usable.find((b) => b.id === headerId)?.id ?? usable.find((b) => b.main)?.id ?? usable[0]?.id ?? null;
@@ -178,7 +182,6 @@ export default function PartnerPage<T extends PartnerRow, I>({ kind, api, groupA
     );
   }
 
-  const groupLabel = groupId ? (groups.find((g) => g.id === groupId)?.name ?? "") : t(`${kind}.all`);
   const allColumns = columns({ branches, groups });
 
   return (
@@ -204,12 +207,12 @@ export default function PartnerPage<T extends PartnerRow, I>({ kind, api, groupA
       <section className={`${card} flex min-w-0 flex-1 flex-col overflow-hidden`} aria-busy={busy}>
         <div className="flex shrink-0 items-center gap-1.5 border-b border-line py-2 pr-2 pl-4">
           <ListTitle
-            path={headerBranch ? [headerBranch.name, groupLabel] : [groupLabel]}
-            subtitle={t("common.rows", { count: rows.length })}
+            title={t(`${kind}.list`)}
             picked={picked.length}
             onUnpick={() => setChecked(new Set())}
           />
           <SearchBox value={query} onChange={setQuery} placeholder={t(`${kind}.search`)} className="mr-auto ml-4" />
+          <ExportMenu checked={picked.length} total={all.length} onExport={(scope) => exportTable(t(`${kind}.list`), allColumns, scope === "checked" ? picked : all)} />
           <ToolButton onClick={() => active && setDialog({ row: active })} disabled={!active || busy} title={t("common.edit")}>
             <PencilLine size={16} />
             {t("common.edit")}

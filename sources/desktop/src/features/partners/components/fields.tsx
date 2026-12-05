@@ -101,9 +101,9 @@ export function ActiveField({ id, value, onChange, activeLabel, inactiveLabel }:
   const { t } = useTranslation();
   return (
     <Field label={t("common.status")} htmlFor={id}>
-      <label htmlFor={id} className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-line bg-white px-2.5 text-sm">
-        <input id={id} type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-ink" />
-        {value ? (activeLabel ?? t("common.active")) : (inactiveLabel ?? t("common.inactive"))}
+      <label htmlFor={id} className="flex h-9 min-w-max cursor-pointer items-center gap-2 whitespace-nowrap rounded-md border border-line bg-white px-2.5 text-sm leading-5">
+        <input id={id} type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} className="size-4 shrink-0 accent-ink" />
+        <span>{value ? (activeLabel ?? t("common.active")) : (inactiveLabel ?? t("common.inactive"))}</span>
       </label>
     </Field>
   );

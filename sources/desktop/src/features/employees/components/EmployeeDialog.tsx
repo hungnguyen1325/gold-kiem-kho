@@ -5,14 +5,12 @@ import DialogFooter from "../../../components/ui/DialogFooter";
 import FormSection from "../../../components/ui/FormSection";
 import { useToastSubmit } from "../../../components/ui/ListPage";
 import Modal from "../../../components/ui/Modal";
-import { AreaField, clean, TextField } from "../../partners/components/fields";
 import { fmtDateTime } from "../../products/lib/catalog";
 import { Field, inputBase, selectBase } from "../../sales/components/ui";
-import type { AccountStatus, Employee, EmployeeInput, Gender } from "../api";
+import type { AccountStatus, Employee, EmployeeInput } from "../api";
+import ProfileFields, { cleanProfile, profileInvalid } from "./ProfileFields";
 
 const USER_RE = /^[A-Za-z0-9._-]+$/;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_RE = /^[0-9+ .()-]*$/;
 export const MIN_PASSWORD = 6;
 
 /** Thêm / sửa nhân viên. Tên đăng nhập không đổi sau khi lưu; mật khẩu chỉ nhập khi thêm. */
@@ -38,13 +36,7 @@ export default function EmployeeDialog({ row, onSave, onClose }: { row: Employee
         ? t("employees.need.password", { min: MIN_PASSWORD })
         : isNew && f.password !== confirm
           ? t("employees.need.confirm")
-          : !f.fullName.trim()
-            ? t("employees.need.fullName")
-            : f.phone && !PHONE_RE.test(f.phone)
-              ? t("common.phoneInvalid")
-              : f.email?.trim() && !EMAIL_RE.test(f.email.trim())
-                ? t("common.emailInvalid")
-                : null;
+          : profileInvalid(f, t);
 
   return (
     <Modal
@@ -56,14 +48,9 @@ export default function EmployeeDialog({ row, onSave, onClose }: { row: Employee
       onSubmit={() =>
         void submit(invalid, () =>
           onSave({
-            ...f,
+            ...cleanProfile(f),
             username: isNew ? username : row.username,
             password: isNew ? f.password : null,
-            fullName: f.fullName.trim(),
-            phone: clean(f.phone),
-            email: clean(f.email),
-            birthDate: f.birthDate || null,
-            address: clean(f.address),
           }),
         )
       }
@@ -116,25 +103,7 @@ export default function EmployeeDialog({ row, onSave, onClose }: { row: Employee
           </div>
         </FormSection>
 
-        <FormSection title={t("employees.profile")}>
-          <div className="grid grid-cols-4 gap-x-3 gap-y-2.5">
-            <TextField id="emp-name" label={`${t("employees.col.fullName")} *`} value={f.fullName} onChange={(v) => set("fullName", v)} className="col-span-2" inputClass="font-medium" />
-            <Field label={t("employees.col.gender")} htmlFor="emp-gender">
-              <select id="emp-gender" value={f.gender ?? ""} onChange={(e) => set("gender", (e.target.value || null) as Gender | null)} className={selectBase}>
-                <option value="" />
-                {(["MALE", "FEMALE", "OTHER"] as Gender[]).map((g) => (
-                  <option key={g} value={g}>
-                    {t(`employees.gender.${g}`)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <TextField id="emp-birth" type="date" label={t("employees.col.birthDate")} value={f.birthDate} onChange={(v) => set("birthDate", v)} />
-            <TextField id="emp-phone" type="tel" label={t("common.phone")} value={f.phone} max={20} onChange={(v) => set("phone", v)} inputClass="tabular-nums" />
-            <TextField id="emp-email" type="email" label={t("common.email")} value={f.email} onChange={(v) => set("email", v)} className="col-span-3" />
-            <AreaField id="emp-address" label={t("common.address")} value={f.address} onChange={(v) => set("address", v)} className="col-span-4" />
-          </div>
-        </FormSection>
+        <ProfileFields f={f} onChange={(patch) => setF((x) => ({ ...x, ...patch }))} idPrefix="emp" />
       </div>
     </Modal>
   );

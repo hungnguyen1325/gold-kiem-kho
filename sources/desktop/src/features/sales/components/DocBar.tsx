@@ -1,6 +1,6 @@
 import EmployeeSelect from "../../employees/components/EmployeeSelect";
 import { useCallback, useRef, useState, type ReactNode } from "react";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronDown, FileText, Handshake, Lock, ReceiptText, TrendingUp, Warehouse, type LucideIcon } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronDown, FileText, Lock, ReceiptText, TrendingUp, Warehouse, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import useDismiss from "../../../components/ui/useDismiss";
 import { fmtMoney } from "../lib/format";
@@ -46,7 +46,7 @@ type Option = string | { value: string; label: string };
  *   [↗ Hóa đơn bán · HD… | Ngày | Nhân viên]  [↗ HT bán | ↙ HT mua]  [↗ Kho bán | ↙ Kho mua]  [Giá | 9999 | 18K ▾]
  * Captions sit inside the cells and the blocks share the width, so nothing is cut off and no gap is left.
  */
-export default function DocBar({ type, invoice: inv, onField, locked, stores, saleMethods, buyMethods }: DocBarProps) {
+export default function DocBar({ type, invoice: inv, onField, locked, stores }: DocBarProps) {
   const { t } = useTranslation();
   const tone = TYPE[type];
   const TypeIcon = tone.icon;
@@ -90,16 +90,6 @@ export default function DocBar({ type, invoice: inv, onField, locked, stores, sa
           </Cell>
           <Cell caption="Nhân viên phụ trách" className="min-w-[180px] flex-1">
             <EmployeeSelect compact value={inv.employeeId} name={inv.employeeId || inv.id ? inv.staff : undefined} disabled={locked} onChange={v => onField("employeeId", v)} />
-          </Cell>
-        </Group>
-
-        <Group label={t("sales.doc.method")} className="min-w-[230px] flex-[1.7]">
-          <Tab icon={Handshake} label={t("sales.doc.tab.method")} />
-          <Cell caption={<Side side="sell" label={t("sales.doc.side.sell")} />}>
-            <Select label={t("sales.method.sell")} value={inv.saleMethod} options={saleMethods} blank={!inv.saleMethod} onChange={(v) => onField("saleMethod", v)} />
-          </Cell>
-          <Cell caption={<Side side="buy" label={t("sales.doc.side.buy")} />}>
-            <Select label={t("sales.method.buy")} value={inv.buyMethod} options={buyMethods} blank={!inv.buyMethod} onChange={(v) => onField("buyMethod", v)} />
           </Cell>
         </Group>
 

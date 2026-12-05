@@ -1,3 +1,4 @@
+import PaymentAccountSelect, { usablePaymentAccount } from "./PaymentAccountSelect";
 import { localTimeNow } from "../../../libs/transactionTime";
 import EmployeeSelect from "../../employees/components/EmployeeSelect";
 import { useMemo, useState } from "react";
@@ -12,7 +13,7 @@ import type { Branch } from "../../branches/lib/types";
 import { AreaField, clean, TextField } from "../../partners/components/fields";
 import { fmtDateTime } from "../../products/lib/catalog";
 import NumberInput from "../../sales/components/NumberInput";
-import { Field, inputBase, selectBase } from "../../sales/components/ui";
+import { Field, inputBase } from "../../sales/components/ui";
 import { localToday } from "../../sales/lib/invoice";
 import type { CashVoucher, CashVoucherInput, PaymentMethod, PostingRule, VoucherKind } from "../lib/types";
 
@@ -29,7 +30,7 @@ export default function VoucherDialog({ row, kind, branch, methods, rules, onSav
 }) {
   const { t } = useTranslation();
   const isNew = row === null;
-  const usableMethods = methods.filter((m) => m.active || m.id === row?.paymentMethodId);
+  const usableMethods = methods.filter((m) => usablePaymentAccount(m) || m.id === row?.paymentMethodId);
   const [f, setF] = useState<CashVoucherInput>(() =>
     row
       ? { transactionTime: row.transactionTime, employeeId: row.employeeId, branchId: row.branchId, kind: row.kind, voucherDate: row.voucherDate, paymentMethodId: row.paymentMethodId, postingRuleId: row.postingRuleId, amount: Number(row.amount), partnerName: row.partnerName, reason: row.reason, note: row.note }
@@ -91,19 +92,14 @@ export default function VoucherDialog({ row, kind, branch, methods, rules, onSav
             </Field>
             <TextField id="cv-partner" label={t(receipt ? "cash.payer" : "cash.payee")} value={f.partnerName} onChange={(v) => set("partnerName", v)} className="col-span-2" />
             <Field label={`${t("cash.col.method")} *`} htmlFor="cv-method" className="col-span-2">
-              <select id="cv-method" value={f.paymentMethodId} onChange={(e) => set("paymentMethodId", e.target.value)} className={selectBase}>
-                {!f.paymentMethodId && <option value="">{t("cash.pickMethod")}</option>}
-                {usableMethods.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.kind === "BANK" ? [m.name, m.accountNumber].filter(Boolean).join(" · ") : m.name}
-                  </option>
-                ))}
-              </select>
+              <PaymentAccountSelect methods={methods} value={f.paymentMethodId} onChange={id => setF(prev => ({ ...prev, paymentMethodId: id, postingRuleId: methods.find(m => m.id === id)?.postingRuleId ?? null }))} disabled={saving} />
             </Field>
             <Field label="Nhân viên phụ trách" className="col-span-4"><EmployeeSelect value={f.employeeId} name={row?.employeeName} disabled={saving} onChange={v => set("employeeId", v)} /></Field>
             <TextField id="cv-reason" label={`${t("cash.col.reason")} *`} value={f.reason} max={500} onChange={(v) => set("reason", v)} className="col-span-4" inputClass="font-medium" />
             <Field label={t("cash.col.rule")} className="col-span-2">
-              <ComboInput label={t("cash.col.rule")} options={ruleOptions} value={f.postingRuleId ?? ""} onChange={(v) => set("postingRuleId", v || null)} placeholder={t("cash.noRule")} />
+              {methods.find(m => m.id === f.paymentMethodId)?.kind === "BANK"
+                ? <input readOnly className={inputBase} value={methods.find(m => m.id === f.paymentMethodId)?.postingRuleCode ?? "Chưa gắn định khoản"} />
+                : <ComboInput label={t("cash.col.rule")} options={ruleOptions} value={f.postingRuleId ?? ""} onChange={(v) => set("postingRuleId", v || null)} placeholder={t("cash.noRule")} />}
             </Field>
             <AreaField id="cv-note" label={t("common.note")} value={f.note} onChange={(v) => set("note", v)} className="col-span-2" />
           </div>

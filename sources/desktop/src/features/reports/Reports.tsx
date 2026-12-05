@@ -45,7 +45,7 @@ export default function Reports() {
   const [activeId, setActiveId] = useState<ReportId>("revenue");
   const [query, setQuery] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
-  const [periodKey, setPeriodKey] = useState<PeriodKey>("30");
+  const [periodKey, setPeriodKey] = useState<PeriodKey>("today");
   const [customFrom, setCustomFrom] = useState(defaultCustomFrom);
   const [customTo, setCustomTo] = useState(defaultCustomTo);
 
@@ -229,7 +229,7 @@ export default function Reports() {
           </div>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-auto bg-ivory/25 p-3">
+        <div className="flex min-h-0 flex-1 flex-col overflow-auto bg-ivory/25 p-3">
           <ReportBody id={activeId} branchId={branchId} period={period} refreshKey={refreshKey} />
         </div>
       </section>

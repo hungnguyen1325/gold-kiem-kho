@@ -462,6 +462,61 @@ export const IconSettings = (p: BrandIconProps) => (
   </Svg>
 );
 
+/* ---------- titlebar tools (assistant, messages, notifications, help) ---------- */
+
+/** Trợ lý AI: đầu robot. */
+export const IconAssistant = (p: BrandIconProps) => (
+  <Svg {...p}>
+    <Gold>
+      <rect x={10} y={15} width={28} height={23} rx={6} />
+    </Gold>
+    <rect x={10} y={15} width={28} height={23} rx={6} />
+    <path d="M24 15V9" />
+    <circle cx={24} cy={7.5} r={2} />
+    <circle cx={18.5} cy={25} r={2.4} fill={PAPER} />
+    <circle cx={29.5} cy={25} r={2.4} fill={PAPER} />
+    <path d="M19.5 32h9M6 24v7M42 24v7" />
+  </Svg>
+);
+
+/** Tin nhắn: bong bóng hội thoại. */
+const BUBBLE = "M9 11h30a3 3 0 0 1 3 3v16a3 3 0 0 1-3 3H21l-8 7v-7H9a3 3 0 0 1-3-3V14a3 3 0 0 1 3-3z";
+export const IconMessages = (p: BrandIconProps) => (
+  <Svg {...p}>
+    <Gold>
+      <path d={BUBBLE} />
+    </Gold>
+    <path d={BUBBLE} />
+    <circle cx={16} cy={22} r={1.6} fill={INK} stroke="none" />
+    <circle cx={24} cy={22} r={1.6} fill={INK} stroke="none" />
+    <circle cx={32} cy={22} r={1.6} fill={INK} stroke="none" />
+  </Svg>
+);
+
+/** Thông báo: chuông. */
+const BELL = "M24 7a10 10 0 0 0-10 10v8l-4 7h28l-4-7v-8A10 10 0 0 0 24 7z";
+export const IconNotifications = (p: BrandIconProps) => (
+  <Svg {...p}>
+    <Gold>
+      <path d={BELL} />
+    </Gold>
+    <path d={BELL} />
+    <path d="M20 36a4 4 0 0 0 8 0" />
+  </Svg>
+);
+
+/** Trợ giúp: dấu hỏi trong vòng tròn. */
+export const IconHelp = (p: BrandIconProps) => (
+  <Svg {...p}>
+    <Gold>
+      <circle cx={24} cy={24} r={17} />
+    </Gold>
+    <circle cx={24} cy={24} r={17} />
+    <path d="M19 19.5a5 5 0 1 1 7 4.6c-1.3.6-2 1.6-2 3V28" />
+    <circle cx={24} cy={33} r={1.5} fill={INK} stroke="none" />
+  </Svg>
+);
+
 /* ---------- sales screen tiles ---------- */
 
 /** Quick-add tile (bought-in gold): a plain band ring seen at an angle. */

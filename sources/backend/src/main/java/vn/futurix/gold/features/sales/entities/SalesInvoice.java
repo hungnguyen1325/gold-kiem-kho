@@ -23,6 +23,13 @@ import java.util.List;
 @Entity
 @Table(name = "invoices", schema = "sales")
 public class SalesInvoice extends AuditedEntity {
+    @Column(nullable = false, length = 16)
+    private String status = "PENDING";
+    @Column(name = "settled_at")
+    private java.time.OffsetDateTime settledAt;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "settlement_method_id")
+    private PaymentMethod settlementMethod;
     @Column(name = "transaction_time")
     private java.time.LocalTime transactionTime;
     @Column(name = "employee_uuid")
@@ -35,7 +42,7 @@ public class SalesInvoice extends AuditedEntity {
     @JoinColumn(name = "branch_id", nullable = false, updatable = false)
     private Branch branch;
 
-    /** HD2612-0001: theo chi nhánh, đánh số lại mỗi tháng. */
+    /** HD26120001 (10 ký tự): theo chi nhánh, đánh số lại mỗi tháng. */
     @Size(max = 30)
     @NotNull
     @Column(name = "invoice_no", nullable = false, length = 30, updatable = false)

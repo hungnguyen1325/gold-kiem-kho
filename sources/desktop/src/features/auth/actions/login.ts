@@ -13,7 +13,7 @@ export interface LoginResult {
 }
 
 /** Khớp AccountInfo / AuthResponse của backend (features/auth/dtos). */
-interface AccountInfo {
+export interface AccountInfo {
   id: string;
   username: string;
   fullName: string | null;

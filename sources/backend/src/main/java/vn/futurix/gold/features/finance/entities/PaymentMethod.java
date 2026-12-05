@@ -34,6 +34,11 @@ public class PaymentMethod extends AuditedEntity {
     @Column(name = "bank_name", length = 100)
     private String bankName;
 
+    /** Mã ngân hàng VietQR / NAPAS (BIN 6 số), để tạo mã QR chuyển khoản. */
+    @Size(max = 6)
+    @Column(name = "bank_bin", length = 6)
+    private String bankBin;
+
     @Size(max = 50)
     @Column(name = "account_number", length = 50)
     private String accountNumber;

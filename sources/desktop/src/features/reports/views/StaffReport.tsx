@@ -116,7 +116,7 @@ export default function StaffReport({ branchId, period, refreshKey }: ReportProp
   ];
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-1 flex-col gap-3">
       <KpiTiles
         items={[
           {
@@ -157,7 +157,7 @@ export default function StaffReport({ branchId, period, refreshKey }: ReportProp
       <TableCard
         title={t("reports.staff.table")}
         subtitle={t("reports.rows", { count: rows.length })}
-        className="h-[420px]"
+        className="min-h-[420px] flex-1"
         actions={
           <SearchBox value={query} onChange={setQuery} placeholder={t("reports.staff.search")} className="h-8! max-w-[260px]" />
         }

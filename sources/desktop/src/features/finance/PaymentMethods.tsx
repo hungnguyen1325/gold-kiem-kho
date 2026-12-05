@@ -18,6 +18,7 @@ import type { PaymentMethod, PostingRule } from "./lib/types";
 export default function PaymentMethods() {
   const { t } = useTranslation();
   const toast = useToast();
+  const [tab, setTab] = useState<"banks" | "methods">("banks");
   const [rows, setRows] = useState<PaymentMethod[]>([]);
   const [rules, setRules] = useState<PostingRule[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -67,7 +68,6 @@ export default function PaymentMethods() {
       sortValue: (m) => m.postingRuleCode,
       render: (m) => (m.postingRuleId ? <span>{m.postingRuleCode} <span className="text-stone-500">· {ruleName.get(m.postingRuleId)}</span></span> : ""),
     },
-    { key: "sort", header: t("payMethod.col.sort"), width: 80, align: "right", sortValue: (m) => m.sortOrder, render: (m) => m.sortOrder },
     statusColumn(t),
   ];
 
@@ -85,33 +85,43 @@ export default function PaymentMethods() {
   }
 
   return (
-    <div className="flex h-full min-h-[520px] min-w-[1000px] p-2.5">
+    <div className="flex h-full min-h-[520px] min-w-[1000px] flex-col gap-3 p-2.5">
+      <div className="flex shrink-0 gap-2">
+        <button type="button" onClick={() => setTab("banks")} className={`rounded-lg border border-line px-4 py-2 text-sm font-semibold ${tab === "banks" ? "bg-ink text-white" : "bg-paper text-ink"}`}>Tài khoản ngân hàng</button>
+        <button type="button" onClick={() => setTab("methods")} className={`rounded-lg border border-line px-4 py-2 text-sm font-semibold ${tab === "methods" ? "bg-ink text-white" : "bg-paper text-ink"}`}>Hình thức thanh toán</button>
+      </div>
+      <div className="flex min-h-0 flex-1">
       <ListPage
-        path={[t("module.paymentMethods")]}
-        rows={rows}
+        key={tab}
+        title={tab === "banks" ? "Tài khoản ngân hàng" : t("module.paymentMethods")}
+        rows={rows.filter(m => tab === "banks" ? m.kind === "BANK" && (!!m.bankName || !!m.accountNumber) : m.kind === "CASH" || (!m.bankName && !m.accountNumber))}
         columns={columns}
         storageKey="paymentMethods"
         icon={<CreditCard size={26} />}
         searchText={(m) => [m.code, m.name, m.bankName, m.accountNumber, m.accountHolder, m.postingRuleCode]}
         searchPlaceholder={t("payMethod.search")}
-        addLabel={t("payMethod.add")}
-        empty={{ title: t("payMethod.empty") }}
+        addLabel={tab === "banks" ? "Thêm tài khoản ngân hàng" : t("payMethod.add")}
+        empty={{ title: tab === "banks" ? "Chưa có tài khoản ngân hàng" : t("payMethod.empty"), description: tab === "banks" ? "Thêm tài khoản Techcombank, Vietcombank, MB… với số tài khoản và chủ tài khoản của cửa hàng." : undefined }}
         dimmed={(m) => !m.active}
         onAdd={() => setDialog({ row: null })}
         onEdit={(row) => setDialog({ row })}
         onDelete={async (m) => {
           await paymentMethodsApi.remove(m.id);
+          window.dispatchEvent(new Event("payment-methods-changed"));
           await load();
         }}
         label={(m) => m.name}
       />
+      </div>
       {dialog && (
         <PaymentMethodDialog
+          bankOnly={tab === "banks"}
           row={dialog.row}
           rules={rules}
           onSave={async (input) => {
             const row = dialog.row;
             const saved = row ? await paymentMethodsApi.update(row.id, input) : await paymentMethodsApi.create(input);
+            window.dispatchEvent(new Event("payment-methods-changed"));
             toast.success(t(row ? "common.saved" : "common.added"), { description: `${saved.code} · ${saved.name}` });
             setDialog(null);
             await load();

@@ -18,6 +18,8 @@ import java.time.LocalDate;
 @Entity
 @Table(name = "cash_vouchers", schema = "finance")
 public class CashVoucher extends AuditedEntity {
+    @Column(name = "invoice_uuid")
+    private java.util.UUID invoiceId;
     @Column(name = "transaction_time")
     private java.time.LocalTime transactionTime;
     @Column(name = "employee_uuid")

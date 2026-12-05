@@ -8,11 +8,13 @@ export default function useDismiss(ref: RefObject<HTMLElement | null>, open: boo
       if (!ref.current?.contains(e.target as Node)) onDismiss();
     };
     const onKeyDown = (e: KeyboardEvent) => e.key === "Escape" && onDismiss();
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
+    // Tài liệu chứa phần tử: hộp thoại có thể nằm trong cửa sổ riêng (DialogWindow).
+    const doc = ref.current?.ownerDocument ?? document;
+    doc.addEventListener("pointerdown", onPointerDown);
+    doc.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
+      doc.removeEventListener("pointerdown", onPointerDown);
+      doc.removeEventListener("keydown", onKeyDown);
     };
   }, [ref, open, onDismiss]);
 }

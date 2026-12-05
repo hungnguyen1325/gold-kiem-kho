@@ -132,7 +132,7 @@ export default function AgingReport({ branchId, refreshKey }: LiveReportProps) {
   }));
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-1 flex-col gap-3">
       <KpiTiles
         items={[
           {
@@ -175,7 +175,7 @@ export default function AgingReport({ branchId, refreshKey }: LiveReportProps) {
         )}
       </ChartCard>
 
-      <TableCard title={t("reports.aging.table")} subtitle={t("reports.rows", { count: summary.rows.length })} className="h-[320px]">
+      <TableCard title={t("reports.aging.table")} subtitle={t("reports.rows", { count: summary.rows.length })} className="min-h-[320px] flex-1">
         <DataTable
           rows={summary.rows}
           columns={columns}

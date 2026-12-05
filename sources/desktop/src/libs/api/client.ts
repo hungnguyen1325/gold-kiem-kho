@@ -42,15 +42,16 @@ export interface RequestOptions {
   /** Access token; có thì gửi header Authorization: Bearer. */
   token?: string;
   signal?: AbortSignal;
+  accept?: string;
 }
 
 const TIMEOUT_MS = 15_000;
 
 /** Gọi API backend, trả về `data` của Success; lỗi -> ApiError hoặc NetworkError. */
-export async function request<T>(path: string, { method = "GET", body, token, signal }: RequestOptions = {}): Promise<T> {
+export async function requestRaw(path: string, { method = "GET", body, token, signal, accept = "application/json" }: RequestOptions = {}): Promise<Response> {
   const { api } = await getConfig();
 
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const headers: Record<string, string> = { Accept: accept };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
 
@@ -66,10 +67,16 @@ export async function request<T>(path: string, { method = "GET", body, token, si
     throw new NetworkError(err instanceof Error ? err.message : String(err));
   }
 
-  const payload: unknown = await res.json().catch(() => null);
   if (!res.ok) {
+    const payload: unknown = await res.json().catch(() => null);
     const failure = payload as ApiFailure | null;
     throw new ApiError(res.status, failure?.detail ?? failure?.title ?? res.statusText, failure?.errors);
   }
+  return res;
+}
+
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const res = await requestRaw(path, options);
+  const payload: unknown = await res.json();
   return (payload as ApiSuccess<T>).data;
 }

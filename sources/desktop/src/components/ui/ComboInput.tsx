@@ -76,11 +76,12 @@ export default function ComboInput({ options, value, onChange, free, placeholder
     if (!open) return;
     // Khung cuộn / cửa sổ đổi: đóng gợi ý cho khỏi lệch chỗ.
     const close = (e: Event) => !listRef.current?.contains(e.target as Node) && setOpen(false);
-    window.addEventListener("resize", close);
-    window.addEventListener("scroll", close, true);
+    const view = viewOf(inputRef.current);
+    view.addEventListener("resize", close);
+    view.addEventListener("scroll", close, true);
     return () => {
-      window.removeEventListener("resize", close);
-      window.removeEventListener("scroll", close, true);
+      view.removeEventListener("resize", close);
+      view.removeEventListener("scroll", close, true);
     };
   }, [open]);
   useEffect(() => {
@@ -151,7 +152,7 @@ export default function ComboInput({ options, value, onChange, free, placeholder
             setOpen(false);
           }
         }}
-        className={`h-8 w-full min-w-0 rounded-md border bg-white pr-7 pl-2.5 text-sm text-ink outline-none transition-colors placeholder:text-stone-400 focus:ring-2 ${
+        className={`h-9 w-full min-w-0 rounded-md border bg-white pr-7 pl-2.5 text-sm text-ink outline-none transition-colors placeholder:text-stone-400 focus:ring-2 ${
           invalid ? "border-red-400 bg-red-50 focus:ring-red-200" : "border-line hover:border-stone-300 focus:border-gold focus:ring-gold/30"
         }`}
       />
@@ -174,12 +175,13 @@ export default function ComboInput({ options, value, onChange, free, placeholder
       {open &&
         rect &&
         matches.length > 0 &&
+        inputRef.current &&
         createPortal(
           <ul
             ref={listRef}
             id={`${id}-list`}
             role="listbox"
-            style={{ position: "fixed", top: rect.bottom + 4, left: rect.left, width: Math.max(rect.width, 240) }}
+            style={{ position: "fixed", ...(viewOf(inputRef.current).innerHeight - rect.bottom < 160 && rect.top > 160 ? { bottom: viewOf(inputRef.current).innerHeight - rect.top + 4, maxHeight: Math.min(256, rect.top - 12) } : { top: rect.bottom + 4, maxHeight: Math.min(256, Math.max(60, viewOf(inputRef.current).innerHeight - rect.bottom - 12)) }), left: Math.max(8, Math.min(rect.left, viewOf(inputRef.current).innerWidth - Math.max(rect.width, 240) - 8)), width: Math.min(Math.max(rect.width, 240), viewOf(inputRef.current).innerWidth - 16) }}
             className="animate-popover-in z-[60] max-h-64 overflow-y-auto rounded-lg border border-line bg-paper py-1 text-sm shadow-[0_18px_48px_-20px_rgb(19_41_75/0.5)]"
           >
             {matches.map((o, i) => (
@@ -197,12 +199,18 @@ export default function ComboInput({ options, value, onChange, free, placeholder
                 className={`flex cursor-pointer items-baseline gap-2 px-3 py-1.5 ${i === active ? "bg-gold/15 text-ink" : "text-stone-700"} ${!free && o.id === value ? "font-semibold" : ""}`}
               >
                 <span className="min-w-0 flex-1 truncate">{o.label}</span>
-                {o.hint && <span className="shrink-0 truncate text-[11px] text-stone-400">{o.hint}</span>}
+                {o.hint && <span title={o.hint} className="max-w-[40%] shrink-0 truncate text-[11px] text-stone-400">{o.hint}</span>}
               </li>
             ))}
           </ul>,
-          document.body,
+          // Cửa sổ chứa ô nhập: hộp thoại có thể nằm trong cửa sổ riêng (DialogWindow).
+          inputRef.current.ownerDocument.body,
         )}
     </div>
   );
+}
+
+/** Cửa sổ chứa phần tử (cửa sổ chính, hoặc cửa sổ riêng của hộp thoại). */
+function viewOf(el: Element | null): Window {
+  return el?.ownerDocument.defaultView ?? window;
 }

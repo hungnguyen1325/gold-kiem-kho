@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, Loader2, PencilLine, RefreshCw, Trash2, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Landmark, Loader2, PencilLine, RefreshCw, Scale, Trash2, Wallet } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import AddButton from "../../components/ui/AddButton";
 import DataTable, { type Column } from "../../components/ui/DataTable";
+import ListTitle from "../../components/ui/ListTitle";
 import SearchBox from "../../components/ui/SearchBox";
+import StatTile from "../../components/ui/StatTile";
 import { useToast } from "../../components/ui/Toast";
 import ToolButton from "../../components/ui/ToolButton";
 import useConfirm from "../../components/ui/useConfirm";
@@ -13,14 +16,10 @@ import { card, inputBase } from "../sales/components/ui";
 import { fmtMoney } from "../sales/lib/format";
 import { localToday } from "../sales/lib/invoice";
 import { cashVouchersApi, paymentMethodsApi, postingRulesApi } from "./actions/finance";
+import PendingInvoices from "./components/PendingInvoices";
 import VoucherDialog from "./components/VoucherDialog";
 import type { CashVoucher, PaymentMethod, PostingRule, VoucherKind } from "./lib/types";
 
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const monthStart = () => {
-  const d = new Date();
-  return iso(new Date(d.getFullYear(), d.getMonth(), 1));
-};
 const box = `${inputBase} h-8! w-[150px]! shrink-0`;
 
 export const KIND_TONE: Record<VoucherKind, string> = {
@@ -32,11 +31,11 @@ export const KIND_TONE: Record<VoucherKind, string> = {
  * "Thu chi": phiếu thu (PT…) / phiếu chi (PC…) của chi nhánh, ngoài tiền bán hàng.
  * Lọc theo chi nhánh trên header, khoảng ngày, loại phiếu; dòng tổng ở đáy bảng. Chỉ sửa qua nút "Sửa".
  */
-export default function Cashbook() {
+export default function Cashbook({ onConfigureAccounts }: { onConfigureAccounts?: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const { selected: headerBranch, branches } = useBranch();
-  const [from, setFrom] = useState(monthStart);
+  const [from, setFrom] = useState(localToday);
   const [to, setTo] = useState(localToday);
   const [kind, setKind] = useState<VoucherKind | "">("");
   const [query, setQuery] = useState("");
@@ -65,12 +64,15 @@ export default function Cashbook() {
     void load();
   }, [load]);
   useEffect(() => {
-    Promise.all([paymentMethodsApi.list(), postingRulesApi.list()])
+    const refresh = () => { void Promise.all([paymentMethodsApi.list(), postingRulesApi.list()])
       .then(([m, r]) => {
         setMethods(m);
         setRules(r);
       })
-      .catch((err) => toast.error(errorText(err, t)));
+      .catch((err) => toast.error(errorText(err, t))); };
+    refresh();
+    window.addEventListener("payment-methods-changed", refresh);
+    return () => window.removeEventListener("payment-methods-changed", refresh);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -93,7 +95,13 @@ export default function Cashbook() {
     setBusy(true);
     try {
       await cashVouchersApi.remove(active.id);
-      toast.success(t("common.deleted", { name: active.voucherNo }));
+      if (active.invoiceId) {
+        // Phiếu của hóa đơn mua bán: hóa đơn gốc trở về treo (màn Bán hàng / Hóa đơn treo tải lại).
+        window.dispatchEvent(new Event("transactions-changed"));
+        toast.success(t("common.deleted", { name: active.voucherNo }), { description: t("cash.invoiceReopened") });
+      } else {
+        toast.success(t("common.deleted", { name: active.voucherNo }));
+      }
       setActiveId(null);
       await load();
     } catch (err) {
@@ -104,6 +112,13 @@ export default function Cashbook() {
   };
 
   const columns: Column<CashVoucher>[] = [
+    {
+      key: "source",
+      header: t("cash.col.source"),
+      width: 110,
+      sortValue: (r) => (r.invoiceId ? 0 : 1),
+      render: (r) => (r.invoiceId ? <span className="font-medium text-gold-deep">{t("cash.source.invoice")}</span> : <span className="text-stone-600">{t("cash.source.other")}</span>),
+    },
     { key: "no", header: t("cash.col.no"), width: 130, sortValue: (r) => r.voucherNo, render: (r) => <span className="font-semibold tracking-wide tabular-nums">{r.voucherNo}</span> },
     { key: "date", header: t("cash.col.date"), width: 180, align: "center", sortValue: (r) => r.voucherDate, render: (r) => <span className="tabular-nums">{fmtTransactionDate(r.voucherDate, r.transactionTime)}</span> },
     {
@@ -122,61 +137,38 @@ export default function Cashbook() {
     { key: "in", header: t("cash.col.in"), width: 130, align: "right", sortValue: (r) => (r.kind === "RECEIPT" ? Number(r.amount) : null), render: (r) => (r.kind === "RECEIPT" ? <span className="font-semibold text-emerald-700">{fmtMoney(Number(r.amount))}</span> : "") },
     { key: "out", header: t("cash.col.out"), width: 130, align: "right", sortValue: (r) => (r.kind === "PAYMENT" ? Number(r.amount) : null), render: (r) => (r.kind === "PAYMENT" ? <span className="font-semibold text-red-700">{fmtMoney(Number(r.amount))}</span> : "") },
     { key: "note", header: t("common.note"), width: 180, render: (r) => <span className="text-stone-600">{r.note ?? ""}</span>, title: (r) => r.note },
-    { key: "employee", header: "Nhân viên phụ trách", width: 160, render: r => r.employeeName ?? "—" },
+    { key: "employee", header: t("cash.col.employee"), width: 160, sortValue: (r) => r.employeeName, render: (r) => r.employeeName ?? "—" },
     { key: "by", header: t("stockDoc.createdBy"), width: 140, render: (r) => <span className="text-stone-600">{r.createdBy ?? ""}</span>, title: (r) => fmtDateTime(r.createdAt) },
   ];
   const net = total("RECEIPT") - total("PAYMENT");
 
+  const sub = t("cash.count", { count: shown.length });
+
   return (
-    <div className="flex h-full min-h-[520px] min-w-[900px] flex-col gap-3 p-4">
-      <header className="flex shrink-0 items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <span className="rounded-xl bg-ink p-3 text-paper"><Wallet size={24} /></span>
-          <div>
-            <h2 className="text-xl font-semibold text-ink">{t("module.cashbook")}</h2>
-            <p className="mt-1 text-sm text-stone-500">{headerBranch?.name ?? t("common.branch")} · {t("receipts.search.total", { count: shown.length })}</p>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <NewButton tone="in" label={t("cash.newReceipt")} disabled={!workBranch || busy} onClick={() => setDialog({ row: null, kind: "RECEIPT" })} />
-          <NewButton tone="out" label={t("cash.newPayment")} disabled={!workBranch || busy} onClick={() => setDialog({ row: null, kind: "PAYMENT" })} />
-        </div>
-      </header>
-      <div className="grid shrink-0 grid-cols-3 gap-3" aria-busy={loading}>
-        {([
-          [t("cash.col.in"), total("RECEIPT"), "text-emerald-700", "bg-emerald-50"],
-          [t("cash.col.out"), total("PAYMENT"), "text-red-700", "bg-red-50"],
-          [t("cash.net"), net, net >= 0 ? "text-emerald-700" : "text-red-700", "bg-ivory"],
-        ] as const).map(([label, value, tone, background]) => (
-          <div key={label} className={`${card} ${background} px-4 py-3`}>
-            <p className="text-sm font-medium text-stone-600">{label}</p>
-            <p className={`mt-2 text-2xl font-semibold tabular-nums ${tone}`}>{loading ? "…" : fmtMoney(value)} <span className="text-sm font-normal">đ</span></p>
-          </div>
-        ))}
+    <div className="flex h-full min-h-[560px] min-w-[1000px] flex-col gap-2.5 p-2.5">
+      {/* 1 · số tổng của các phiếu đang hiện */}
+      <div className="flex shrink-0 items-stretch gap-2.5" aria-busy={loading}>
+        <StatTile icon={<ArrowDownLeft size={18} />} label={t("cash.tile.in")} value={loading ? "…" : fmtMoney(total("RECEIPT"))} unit="đ" valueClass="text-emerald-700" />
+        <StatTile icon={<ArrowUpRight size={18} />} label={t("cash.tile.out")} value={loading ? "…" : fmtMoney(total("PAYMENT"))} unit="đ" valueClass="text-red-700" />
+        <StatTile
+          icon={<Scale size={18} />}
+          label={t("cash.net")}
+          value={loading ? "…" : `${net < 0 ? "−" : ""}${fmtMoney(Math.abs(net))}`}
+          unit="đ"
+          strong
+          valueClass={net >= 0 ? "text-emerald-700" : "text-red-700"}
+        />
       </div>
+
+      {/* 2 · hóa đơn mua bán chờ thu chi */}
+      <PendingInvoices branchId={branchId} methods={methods} onSettled={load} />
+
+      {/* 3 · sổ phiếu thu chi */}
       <section className={`${card} flex min-h-0 flex-1 flex-col overflow-hidden`} aria-busy={busy || loading}>
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <input type="date" aria-label={t("receipts.search.from")} value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className={`${box} tabular-nums`} />
-          <span className="text-stone-400">–</span>
-          <input type="date" aria-label={t("receipts.search.to")} value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={`${box} tabular-nums`} />
-          <div className="flex rounded-md border border-line bg-white p-0.5 text-[13px]">
-            {(["", "RECEIPT", "PAYMENT"] as const).map((k) => (
-              <button
-                key={k || "all"}
-                type="button"
-                aria-pressed={kind === k}
-                onClick={() => setKind(k)}
-                className={`rounded px-2.5 py-1 font-medium outline-none focus-visible:ring-2 focus-visible:ring-gold/50 ${kind === k ? "bg-ink text-paper" : "text-stone-600 hover:bg-ivory"}`}
-              >
-                {k ? t(`cash.kind.${k}`) : t("receipts.search.pay.all")}
-              </button>
-            ))}
-          </div>
-          <SearchBox value={query} onChange={setQuery} placeholder={t("cash.search")} className="mr-auto" />
-          <ToolButton onClick={() => void load()} disabled={loading} title={t("stock.refresh")}>
-            {loading ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
-          </ToolButton>
-          <ToolButton onClick={() => active && setDialog({ row: active, kind: active.kind })} disabled={!active || busy} title={t("common.edit")}>
+        <div className="flex shrink-0 items-center gap-1.5 border-b border-line py-2 pr-2 pl-4">
+          <ListTitle title={t("cash.list")} />
+          <span className="mr-auto" />
+          <ToolButton onClick={() => active && setDialog({ row: active, kind: active.kind })} disabled={!active || !!active.invoiceId || busy} title={active?.invoiceId ? t("cash.invoiceLocked") : t("common.edit")}>
             <PencilLine size={16} />
             {t("common.edit")}
           </ToolButton>
@@ -184,6 +176,40 @@ export default function Cashbook() {
             <Trash2 size={16} />
             {confirm ? t("common.confirm") : t("common.delete")}
           </ToolButton>
+          <AddButton icon={<ArrowDownLeft size={17} strokeWidth={2.4} />} disabled={!workBranch || busy} onClick={() => setDialog({ row: null, kind: "RECEIPT" })}>
+            {t("cash.kind.RECEIPT")}
+          </AddButton>
+          <AddButton icon={<ArrowUpRight size={17} strokeWidth={2.4} />} disabled={!workBranch || busy} onClick={() => setDialog({ row: null, kind: "PAYMENT" })}>
+            {t("cash.kind.PAYMENT")}
+          </AddButton>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-ivory/40 px-3 py-2">
+          <input type="date" aria-label={t("receipts.search.from")} value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className={`${box} tabular-nums`} />
+          <span className="text-stone-400">–</span>
+          <input type="date" aria-label={t("receipts.search.to")} value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={`${box} tabular-nums`} />
+          <div role="group" aria-label={t("cash.col.kind")} className="flex rounded-md bg-ivory p-0.5 text-xs font-semibold">
+            {(["", "RECEIPT", "PAYMENT"] as const).map((k) => (
+              <button
+                key={k || "all"}
+                type="button"
+                aria-pressed={kind === k}
+                onClick={() => setKind(k)}
+                className={`rounded px-2.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-gold/50 ${kind === k ? "bg-ink text-paper" : "text-stone-500 hover:text-ink"}`}
+              >
+                {k ? t(`cash.kind.${k}`) : t("receipts.search.pay.all")}
+              </button>
+            ))}
+          </div>
+          <SearchBox value={query} onChange={setQuery} placeholder={t("cash.search")} className="mr-auto ml-2" />
+          <ToolButton onClick={() => void load()} disabled={loading} title={t("stock.refresh")}>
+            {loading ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
+          </ToolButton>
+          {onConfigureAccounts && (
+            <ToolButton onClick={onConfigureAccounts} disabled={busy} title={t("cash.accounts.hint")}>
+              <Landmark size={16} />
+              {t("cash.accounts")}
+            </ToolButton>
+          )}
         </div>
         <DataTable
           rows={shown}
@@ -197,7 +223,7 @@ export default function Cashbook() {
               ? {
                   label: (
                     <span>
-                      {t("receipts.search.total", { count: shown.length })}
+                      {sub}
                       <span className="ml-3 font-normal text-stone-500">{t("cash.net")}: </span>
                       <span className={net >= 0 ? "text-emerald-700" : "text-red-700"}>
                         {net < 0 ? "−" : ""}
@@ -232,22 +258,5 @@ export default function Cashbook() {
         />
       )}
     </div>
-  );
-}
-
-function NewButton({ tone, label, disabled, onClick }: { tone: "in" | "out"; label: string; disabled: boolean; onClick: () => void }) {
-  const Icon = tone === "in" ? ArrowDownLeft : ArrowUpRight;
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={`flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-semibold whitespace-nowrap text-white outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-1 disabled:opacity-50 ${
-        tone === "in" ? "bg-emerald-700 hover:bg-emerald-800" : "bg-red-700 hover:bg-red-800"
-      }`}
-    >
-      <Icon size={16} />
-      {label}
-    </button>
   );
 }

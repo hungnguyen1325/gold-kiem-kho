@@ -49,7 +49,7 @@ export default function AccountDialog({ row, accounts, onSave, onClose }: {
     <Modal
       title={isNew ? t("ledger.dialog.new") : t("ledger.dialog.edit", { code: row.code })}
       icon={<BookOpenCheck size={18} />}
-      width={680}
+      width={720}
       onClose={onClose}
       onSubmit={() =>
         void submit(invalid, () =>
@@ -63,13 +63,15 @@ export default function AccountDialog({ row, accounts, onSave, onClose }: {
           <div className="grid grid-cols-4 gap-x-3 gap-y-2.5">
             <CodeField id="acc-code" autoFocus={isNew} value={f.code} onChange={(v) => set("code", v)} locked={!isNew} invalid={false} />
             <TextField id="acc-name" label={`${t("ledger.col.name")} *`} value={f.name} max={300} onChange={(v) => set("name", v)} className="col-span-3" inputClass="font-medium" />
-            <Field label={t("ledger.col.parent")} className="col-span-2">
+            <Field label={t("ledger.col.parent")} className="col-span-4">
               <ComboInput label={t("ledger.col.parent")} options={parentOptions} value={f.parentId ?? ""} onChange={(v) => set("parentId", v || null)} placeholder={t("ledger.noParent")} />
             </Field>
-            <Check label={t("ledger.col.ledger")} hint={t("ledger.ledgerHint")} value={f.ledger} onChange={(v) => set("ledger", v)} />
-            <Check label={t("ledger.col.debt")} hint={t("ledger.debtHint")} value={f.debt} onChange={(v) => set("debt", v)} />
-            <ActiveField id="acc-active" value={f.active} onChange={(v) => set("active", v)} />
-            <AreaField id="acc-note" label={t("common.note")} value={f.note} onChange={(v) => set("note", v)} className="col-span-3" />
+            <div className="col-span-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Check label={t("ledger.col.ledger")} hint={t("ledger.ledgerHint")} value={f.ledger} onChange={(v) => set("ledger", v)} />
+              <Check label={t("ledger.col.debt")} hint={t("ledger.debtHint")} value={f.debt} onChange={(v) => set("debt", v)} />
+              <ActiveField id="acc-active" value={f.active} onChange={(v) => set("active", v)} />
+            </div>
+            <AreaField id="acc-note" label={t("common.note")} value={f.note} onChange={(v) => set("note", v)} className="col-span-4" />
           </div>
         </FormSection>
       </div>
@@ -80,9 +82,9 @@ export default function AccountDialog({ row, accounts, onSave, onClose }: {
 export function Check({ label, hint, value, onChange }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
     <Field label={label}>
-      <label title={hint} className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-line bg-white px-2.5 text-sm">
-        <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-ink" />
-        <span className="truncate text-stone-600">{hint ?? label}</span>
+      <label title={hint} className="flex h-9 min-w-max cursor-pointer items-center gap-2 whitespace-nowrap rounded-md border border-line bg-white px-2.5 text-sm leading-5">
+        <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} className="size-4 shrink-0 accent-ink" />
+        <span className="text-stone-600">{hint ?? label}</span>
       </label>
     </Field>
   );

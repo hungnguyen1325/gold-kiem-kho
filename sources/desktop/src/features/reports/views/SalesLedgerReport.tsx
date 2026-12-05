@@ -143,7 +143,7 @@ export default function SalesLedgerReport({ branchId, period, refreshKey }: Repo
   ];
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-1 flex-col gap-3">
       <KpiTiles
         items={[
           {
@@ -169,7 +169,7 @@ export default function SalesLedgerReport({ branchId, period, refreshKey }: Repo
       <TableCard
         title={t("reports.ledger.table")}
         subtitle={t("reports.rows", { count: rows.length })}
-        className="h-[600px]"
+        className="min-h-[600px] flex-1"
         actions={
           <SearchBox
             value={query}

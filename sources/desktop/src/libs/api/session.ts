@@ -1,4 +1,4 @@
-import { ApiError, request, type RequestOptions } from "./client";
+import { ApiError, request, requestRaw, type RequestOptions } from "./client";
 
 /**
  * Token của phiên đăng nhập hiện tại: chỉ giữ trong bộ nhớ, đóng app là mất.
@@ -43,6 +43,18 @@ export async function authRequest<T>(path: string, options: Omit<RequestOptions,
 interface RefreshResponse {
   accessToken: string;
   refreshToken: string;
+}
+
+/** Refresh only before a stream opens; never replay partially received responses. */
+export async function authStream(path: string, options: Omit<RequestOptions, "token">): Promise<Response> {
+  if (!tokens) throw new ApiError(401, "Not signed in");
+  try {
+    return await requestRaw(path, { ...options, token: tokens.accessToken });
+  } catch (err) {
+    if (!(err instanceof ApiError && err.status === 401)) throw err;
+    await refreshTokens();
+    return requestRaw(path, { ...options, token: tokens!.accessToken });
+  }
 }
 
 /** Nhiều request cùng gặp 401 chỉ gây ra một lần gọi /auth/refresh. */
