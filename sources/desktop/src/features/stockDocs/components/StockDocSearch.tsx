@@ -41,7 +41,7 @@ const monthStart = (offset = 0) => {
   const d = new Date();
   return new Date(d.getFullYear(), d.getMonth() + offset, 1);
 };
-const blank = (): Filters => ({ from: iso(monthStart()), to: localToday(), keyword: "" });
+const blank = (): Filters => ({ from: localToday(), to: localToday(), keyword: "" });
 const RANGES = [
   { key: "today", range: () => [localToday(), localToday()] },
   { key: "thisMonth", range: () => [iso(monthStart()), localToday()] },

@@ -3,7 +3,9 @@ import { Boxes, Coins, Gem, Layers, Loader2, RefreshCw, Scale } from "lucide-rea
 import { useTranslation } from "react-i18next";
 import ComboInput, { type ComboOption } from "../../components/ui/ComboInput";
 import PageStatus from "../../components/ui/PageStatus";
+import StatTile from "../../components/ui/StatTile";
 import { useToast } from "../../components/ui/Toast";
+import useRowWindow, { SpacerRow } from "../../components/ui/useRowWindow";
 import { useBranch } from "../branches/lib/BranchProvider";
 import { errorText } from "../branches/lib/errors";
 import { goldTypesApi } from "../priceList/actions/goldTypes";
@@ -180,6 +182,10 @@ export default function Stock() {
   const groupOptions = useMemo<ComboOption[]>(() => flatTree(groups).map(({ group: g }) => ({ id: g.id, label: g.name, hint: g.code })), [groups]);
   const typeOptions = useMemo<ComboOption[]>(() => goldTypes.map((g) => ({ id: g.id, label: g.name, hint: g.code })), [goldTypes]);
 
+  // Nhiều món: bảng từng món chỉ vẽ phần đang nhìn thấy.
+  const itemsRef = useRef<HTMLDivElement>(null);
+  const win = useRowWindow(itemsRef, shown.length);
+
   if (status !== "ready") return <PageStatus status={status} error={loadError} onRetry={() => void load()} />;
 
   const th = "sticky top-0 z-10 border-b border-r border-line bg-ivory px-2 py-1.5 text-[11px] font-semibold tracking-[0.04em] whitespace-nowrap text-stone-500 uppercase last:border-r-0";
@@ -196,10 +202,10 @@ export default function Stock() {
     <div className="flex h-full min-h-[600px] min-w-[1180px] flex-col gap-2.5 p-2.5">
       {/* 1 · số tổng */}
       <div className="flex shrink-0 items-stretch gap-2.5">
-        <Tile icon={<Boxes size={18} />} label={t("stock.tile.count")} value={String(sum.count)} />
-        <Tile icon={<Scale size={18} />} label={t("stock.tile.totalWeight")} value={fmtWeight(sum.totalWeight)} unit={t("stock.unit.chi")} />
-        <Tile icon={<Gem size={18} />} label={t("stock.tile.goldWeight")} value={fmtWeight(sum.goldWeight)} unit={t("stock.unit.chi")} strong />
-        <Tile icon={<Coins size={18} />} label={t("stock.tile.capital")} value={fmtExact(sum.capital)} unit="đ" />
+        <StatTile icon={<Boxes size={18} />} label={t("stock.tile.count")} value={String(sum.count)} />
+        <StatTile icon={<Scale size={18} />} label={t("stock.tile.totalWeight")} value={fmtWeight(sum.totalWeight)} unit={t("stock.unit.chi")} />
+        <StatTile icon={<Gem size={18} />} label={t("stock.tile.goldWeight")} value={fmtWeight(sum.goldWeight)} unit={t("stock.unit.chi")} strong />
+        <StatTile icon={<Coins size={18} />} label={t("stock.tile.capital")} value={fmtExact(sum.capital)} unit="đ" />
         <div className={`${card} flex flex-col justify-center gap-1 px-4`}>
           <span className="text-[11px] text-stone-500">{branchId ? headerBranch?.name : t("stock.allBranches")}</span>
           <button
@@ -294,7 +300,7 @@ export default function Stock() {
             <span className="flex-1" />
             <span className="pb-1.5 text-xs text-stone-500">{t("stock.count", { count: shown.length, total: items.length })}</span>
           </div>
-          <div className="min-h-0 flex-1 overflow-auto">
+          <div ref={itemsRef} className="min-h-0 flex-1 overflow-auto">
             {shown.length === 0 ? (
               <p className="flex h-full items-center justify-center text-sm text-stone-500">{items.length ? t("stock.noMatch") : t("stock.empty")}</p>
             ) : (
@@ -319,8 +325,11 @@ export default function Stock() {
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((p, i) => (
-                    <tr key={p.id} className={i % 2 ? "bg-ivory/30" : "bg-white"}>
+                  <SpacerRow height={win.padTop} span={15} />
+                  {shown.slice(win.start, win.end).map((p, j) => {
+                    const i = win.start + j;
+                    return (
+                    <tr key={p.id} data-row={p.id} className={i % 2 ? "bg-ivory/30" : "bg-white"}>
                       <td className={`${td} text-center text-stone-400 tabular-nums`}>{i + 1}</td>
                       <td className={`${td} font-semibold tracking-wide tabular-nums`}>{p.code}</td>
                       <td className={`${td} tabular-nums`}>{p.barcode}</td>
@@ -339,7 +348,9 @@ export default function Stock() {
                       <td className={`${td} ${num}`}>{p.sellPrice ? fmtMoney(p.sellPrice) : ""}</td>
                       <td className={`${td} text-stone-500 tabular-nums`}>{fmtDate(p.createdAt)}</td>
                     </tr>
-                  ))}
+                    );
+                  })}
+                  <SpacerRow height={win.padBottom} span={15} />
                   {filler(15)}
                 </tbody>
                 <tfoot>
@@ -359,21 +370,6 @@ export default function Stock() {
             )}
           </div>
         </section>
-      </div>
-    </div>
-  );
-}
-
-function Tile({ icon, label, value, unit, strong }: { icon: ReactNode; label: string; value: string; unit?: string; strong?: boolean }) {
-  return (
-    <div className={`${card} flex min-w-0 flex-1 items-center gap-3 px-4 py-2.5 ${strong ? "border-gold/50 bg-gold/[0.06]" : ""}`}>
-      <span className={`flex size-9 shrink-0 items-center justify-center rounded-full ${strong ? "bg-gold/25 text-gold-deep" : "bg-ivory text-stone-500"}`}>{icon}</span>
-      <div className="min-w-0">
-        <p className="text-[11px] font-semibold tracking-[0.08em] text-stone-500 uppercase">{label}</p>
-        <p className="truncate text-xl leading-tight font-bold text-ink tabular-nums">
-          {value}
-          {unit && <span className="ml-1 text-sm font-medium text-stone-400">{unit}</span>}
-        </p>
       </div>
     </div>
   );

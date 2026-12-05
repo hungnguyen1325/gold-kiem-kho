@@ -1,6 +1,6 @@
-import { useEffect, useId, useState } from "react";
-import { createPortal } from "react-dom";
+import { useId, useState } from "react";
 import { X } from "lucide-react";
+import DialogWindow from "../../../components/win/DialogWindow";
 import { useTranslation } from "react-i18next";
 import { Folder } from "../../../components/ui/TreeParts";
 import { ApiError } from "../../../libs/api";
@@ -65,16 +65,11 @@ export default function WarehouseGroupDialog({ group, onSave, onClose }: Warehou
     }
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   const err = (k: FieldKey) => (submitted && errors[k] ? "border-red-400! bg-red-50! focus:ring-red-200!" : "");
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 backdrop-blur-[2px]">
+  return (
+    <DialogWindow title={isNew ? t("warehouses.groups.dialog.new") : t("warehouses.groups.dialog.edit", { code: group.code })} width={520} onClose={onClose}>
+      {({ className, style, windowed }) => (
       <form
         role="dialog"
         aria-modal="true"
@@ -83,7 +78,8 @@ export default function WarehouseGroupDialog({ group, onSave, onClose }: Warehou
           e.preventDefault();
           void save();
         }}
-        className="animate-popover-in flex max-h-full w-[min(520px,100%)] flex-col overflow-hidden rounded-xl border border-line bg-paper shadow-[0_30px_80px_-24px_rgb(19_41_75/0.6)]"
+        style={style}
+        className={className}
       >
         <div className="flex shrink-0 items-center gap-3 border-b border-line px-5 py-3">
           <span className="flex size-9 items-center justify-center rounded-full bg-ivory">
@@ -95,9 +91,11 @@ export default function WarehouseGroupDialog({ group, onSave, onClose }: Warehou
             </h2>
             <p className="truncate text-xs text-stone-400">{t("warehouses.groups.dialog.shared")}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label={t("warehouses.cancel")} className="rounded-md p-1.5 text-stone-400 hover:bg-ivory hover:text-ink">
-            <X size={18} />
-          </button>
+          {!windowed && (
+            <button type="button" onClick={onClose} aria-label={t("warehouses.cancel")} className="rounded-md p-1.5 text-stone-400 hover:bg-ivory hover:text-ink">
+              <X size={18} />
+            </button>
+          )}
         </div>
 
         <div className="grid grid-cols-3 gap-x-3 gap-y-2.5 px-5 py-4">
@@ -147,7 +145,7 @@ export default function WarehouseGroupDialog({ group, onSave, onClose }: Warehou
 
         <DialogFooter error={firstError ?? serverError} saving={saving} onClose={onClose} />
       </form>
-    </div>,
-    document.body,
+      )}
+    </DialogWindow>
   );
 }

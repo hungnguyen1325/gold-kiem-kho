@@ -150,7 +150,7 @@ export default function UnitsDialog({ onChanged, onClose }: { onChanged: () => v
         )}
         {units?.length === 0 && <p className="py-8 text-center text-sm text-stone-500">{t("products.units.empty")}</p>}
       </div>
-      <div className="grid grid-cols-4 gap-x-3 gap-y-2.5 px-5 py-3">
+      <div className="grid grid-cols-[repeat(3,minmax(0,1fr))_max-content] gap-x-3 gap-y-2.5 px-5 py-3">
         <CodeField id="unit-code" value={code} onChange={setCode} locked={!isNew} invalid={submitted && !!errors.code} placeholder={isNew ? "CHIEC" : undefined} />
         <TextField id="unit-name" label={`${t("common.name")} *`} value={name} onChange={setName} max={100} invalid={submitted && !!errors.name} className="col-span-2" />
         <ActiveField id="unit-active" value={active} onChange={setActive} activeLabel={t("priceList.inUse")} inactiveLabel={t("priceList.notInUse")} />

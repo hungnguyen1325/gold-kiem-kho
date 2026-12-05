@@ -7,12 +7,6 @@ export const productGroupsApi = crud<ProductGroup, ProductGroupInput>("/product-
 export const productsApi = crud<Product, ProductInput>("/products");
 /** /units: đơn vị tính (dùng chung). Đơn vị đã có hàng dùng thì không xóa được. */
 export const unitsApi = crud<Unit, UnitInput>("/units");
-
-/** Nhập kho: hàng chưa nhập kho (cùng chi nhánh với kho) vào một kho; có thể ghi nhà cung cấp cho cả lô. */
-export function receiveProducts(productIds: string[], warehouseId: string, supplierId: string | null): Promise<Product[]> {
-  return authRequest<Product[]>("/products/receive", { method: "POST", body: { productIds, warehouseId, supplierId } });
-}
-
 /** Ghi nhận đã in tem cho các món hàng. */
 export function markTagsPrinted(productIds: string[]): Promise<Product[]> {
   return authRequest<Product[]>("/products/tags-printed", { method: "POST", body: { productIds } });

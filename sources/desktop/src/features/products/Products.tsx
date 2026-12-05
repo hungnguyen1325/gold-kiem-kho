@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Ellipsis, FileSpreadsheet, PackagePlus, PanelLeftClose, PanelLeftOpen, PencilLine, Ruler, Trash2 } from "lucide-react";
+import { ChevronDown, Ellipsis, PackagePlus, PanelLeftClose, PanelLeftOpen, PencilLine, Ruler, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { IconActionPrint } from "../../components/icons/ActionIcons";
 import { INK } from "../../components/icons/BrandIcons";
+import ExportMenu from "../../components/ui/ExportMenu";
 import ListTitle from "../../components/ui/ListTitle";
 import PageStatus from "../../components/ui/PageStatus";
 import SearchBox from "../../components/ui/SearchBox";
+import { exportTable } from "../../components/ui/tableExcel";
 import { useToast } from "../../components/ui/Toast";
 import ToolButton from "../../components/ui/ToolButton";
 import TreeToggle from "../../components/ui/TreeToggle";
@@ -19,26 +21,24 @@ import { goldTypesApi } from "../priceList/actions/goldTypes";
 import type { GoldType } from "../priceList/lib/types";
 import { inspectPrinting, isDesktop, sendPrint } from "../printing/lib/printing";
 import { card } from "../sales/components/ui";
-import { fetchWarehouses } from "../warehouses/actions/warehouses";
-import type { Warehouse } from "../warehouses/lib/types";
-import { markTagsPrinted, productGroupsApi, productsApi, receiveProducts, unitsApi } from "./actions/catalog";
+import { markTagsPrinted, productGroupsApi, productsApi, unitsApi } from "./actions/catalog";
 import GroupTree from "./components/GroupTree";
 import ProductDialog from "./components/ProductDialog";
 import ProductGroupDialog from "./components/ProductGroupDialog";
-import ProductTable from "./components/ProductTable";
-import ReceiptDialog, { type Receipt } from "./components/ReceiptDialog";
+import ProductTable, { productExcelColumns } from "./components/ProductTable";
 import UnitsDialog from "./components/UnitsDialog";
-import { groupPath, matches, subtree } from "./lib/catalog";
+import { matches, subtree } from "./lib/catalog";
 import type { Product, ProductGroup, ProductGroupInput, ProductInput, Unit } from "./lib/types";
 
 /**
  * Danh mục hàng hóa.
- *   ┌ Nhóm hàng ─┐ ┌ Vàng tây › Nhẫn  [🔍 tìm kiếm] ──────── [Sửa] [Xóa] [Nhập kho] [Mở rộng ▾] ┐
+ *   ┌ Nhóm hàng ─┐ ┌ Vàng tây › Nhẫn  [🔍 tìm kiếm] ──────── [Sửa] [Xóa] [Thêm HĐ nhập kho → Nhập hàng] [Mở rộng ▾] ┐
  *   │            │ │ table (check boxes, sticky totals)                                            │
  *   └ + ✎ 🗑 ────┘ └───────────────────────────────────────────────────────────────────────────────┘
  * Nhóm hàng dùng chung mọi chi nhánh; hàng thuộc riêng chi nhánh: bảng lọc theo chi nhánh đang chọn trên header.
  */
-export default function Products() {
+/** `onOpenReceipts`: mở trang Nhập hàng (lập hóa đơn nhập kho). */
+export default function Products({ onOpenReceipts }: { onOpenReceipts?: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const { selected: headerBranch, branches } = useBranch();
@@ -49,7 +49,6 @@ export default function Products() {
   const [goldTypes, setGoldTypes] = useState<GoldType[]>([]);
   const [units, setUnits] = useState<Unit[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [loadError, setLoadError] = useState("");
   const [groupId, setGroupId] = useState<string | null>(null);
@@ -57,29 +56,26 @@ export default function Products() {
   const [query, setQuery] = useState("");
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<{ product: Product | null } | null>(null);
+  const [dialog, setDialog] = useState<{ product: Product } | null>(null);
   const [groupDialog, setGroupDialog] = useState<{ group: ProductGroup | null; parentId: string | null } | null>(null);
-  const [receiptOpen, setReceiptOpen] = useState(false);
   const [unitsOpen, setUnitsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const loaded = useRef(false);
   const load = useCallback(async () => {
     try {
-      const [g, p, gt, u, s, w] = await Promise.all([
+      const [g, p, gt, u, s] = await Promise.all([
         productGroupsApi.list(),
         productsApi.list(),
         goldTypesApi.list(),
         unitsApi.list(),
         suppliersApi.list(),
-        fetchWarehouses(),
       ]);
       setGroups(g);
       setProducts(p);
       setGoldTypes(gt);
       setUnits(u);
       setSuppliers(s);
-      setWarehouses(w);
       loaded.current = true;
       setStatus("ready");
     } catch (err) {
@@ -112,8 +108,8 @@ export default function Products() {
 
   // Dòng đã tích còn đang hiện: các nút hàng loạt dùng các dòng này.
   const picked = rows.filter((p) => checked.has(p.id));
-  const scope = picked.length ? picked : rows;
-  const toReceive = scope.filter((p) => p.status === "DRAFT");
+  // Xuất "toàn bộ": mọi món của chi nhánh đang chọn trên header (bỏ qua nhóm và từ khóa).
+  const branchProducts = useMemo(() => products.filter((p) => !headerId || p.branchId === headerId), [products, headerId]);
   const active = products.find((p) => p.id === activeId) ?? null;
   const toDelete = (picked.length ? picked : active ? [active] : []).filter((p) => p.status === "DRAFT");
   const usable = branches.filter((b) => b.active);
@@ -137,16 +133,6 @@ export default function Products() {
     }
   };
 
-  // "Nhập kho": hàng chưa nhập kho vào một kho của chi nhánh; có thể ghi nhận in tem luôn.
-  const saveReceipt = async (r: Receipt) => {
-    await receiveProducts(r.ids, r.warehouseId, r.supplierId);
-    if (r.printTags) await markTagsPrinted(r.ids);
-    const store = warehouses.find((w) => w.id === r.warehouseId)?.name ?? "";
-    toast.success(t("products.receipt.saved"), { description: t("products.receipt.savedDesc", { count: r.ids.length, store }) });
-    setReceiptOpen(false);
-    resetSelection();
-    await load();
-  };
   const printTags = async (items: Product[]) => {
     if (!items.length) return;
     if (!isDesktop()) {
@@ -175,9 +161,9 @@ export default function Products() {
     }
   };
   const onSave = async (input: ProductInput, more: boolean) => {
-    const editing = dialog?.product;
-    const saved = editing ? await productsApi.update(editing.id, input) : await productsApi.create(input);
-    toast.success(t(editing ? "products.saved" : "products.added"), { description: `${saved.code} · ${saved.name}` });
+    if (!dialog) return;
+    const saved = await productsApi.update(dialog.product.id, input);
+    toast.success(t("products.saved"), { description: `${saved.code} · ${saved.name}` });
     setActiveId(saved.id);
     if (!more) setDialog(null);
     await load();
@@ -224,8 +210,6 @@ export default function Products() {
     );
   }
 
-  const groupTitle = groupId ? groupPath(groups, groupId) : [t("products.groups.all")];
-  const title = headerBranch ? [headerBranch.name, ...groupTitle] : groupTitle;
   const draftPicked = picked.length > 0 && toDelete.length < picked.length;
 
   return (
@@ -248,11 +232,16 @@ export default function Products() {
       <section className={`${card} flex min-w-0 flex-1 flex-col overflow-hidden`} aria-busy={busy}>
         {/* title + actions */}
         <div className="flex shrink-0 items-center gap-1 border-b border-line py-2 pr-2 pl-4">
-          <ListTitle path={title} subtitle={t("products.subtitle", { count: rows.length })} picked={picked.length} onUnpick={resetSelection} />
+          <ListTitle title={t("products.list")} picked={picked.length} onUnpick={resetSelection} />
 
           {/* Search sits in the top bar, the only filter besides the group tree. */}
           <SearchBox value={query} onChange={setQuery} placeholder={t("products.search")} className="mr-auto ml-4 max-w-[360px]" />
 
+          <ExportMenu
+            checked={picked.length}
+            total={branchProducts.length}
+            onExport={(scope) => exportTable(t("products.list"), productExcelColumns(t, groups, units, goldTypes), scope === "checked" ? picked : branchProducts)}
+          />
           <ToolButton onClick={() => active && setDialog({ product: active })} disabled={!active || busy} title={t("common.edit")}>
             <PencilLine size={16} />
             {t("common.edit")}
@@ -267,25 +256,16 @@ export default function Products() {
             {confirmDelete ? t("common.confirm") : t("common.delete")}
             {toDelete.length > 1 && <span className="text-xs tabular-nums opacity-80">({toDelete.length})</span>}
           </ToolButton>
+          {/* Danh mục chỉ hiển thị hàng; thêm hàng mới qua hóa đơn nhập kho ở trang Nhập hàng. */}
           <button
             type="button"
-            onClick={() => setReceiptOpen(true)}
-            disabled={!toReceive.length || busy}
+            onClick={onOpenReceipts}
+            disabled={!onOpenReceipts}
             title={t("products.receipt.hint")}
-            className="flex h-9 items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold whitespace-nowrap text-emerald-800 outline-none transition-colors hover:border-emerald-300 hover:bg-emerald-100 focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
+            className="ml-1 flex h-9 items-center gap-1.5 rounded-md bg-gold px-3.5 text-sm font-bold whitespace-nowrap text-ink shadow-[inset_0_-2px_0_rgb(0_0_0/0.12)] outline-none hover:bg-[#ecbd5a] focus-visible:ring-2 focus-visible:ring-gold/50 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
           >
             <PackagePlus size={17} />
             {t("products.receipt.add")}
-            {toReceive.length > 0 && <Count n={toReceive.length} />}
-          </button>
-          <button
-            type="button"
-            onClick={() => setDialog({ product: null })}
-            disabled={busy || !usable.length}
-            title={usable.length ? undefined : t("common.noBranch.desc")}
-            className="ml-1 flex h-9 items-center gap-1.5 rounded-md bg-gold px-3.5 text-sm font-bold whitespace-nowrap text-ink shadow-[inset_0_-2px_0_rgb(0_0_0/0.12)] outline-none hover:bg-[#ecbd5a] focus-visible:ring-2 focus-visible:ring-gold/50 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {t("products.add")}
           </button>
           <MoreMenu
             items={[
@@ -300,11 +280,6 @@ export default function Products() {
                 icon: <Ruler size={16} className="text-stone-600" />,
                 label: t("products.units.title"),
                 onClick: () => setUnitsOpen(true),
-              },
-              {
-                icon: <FileSpreadsheet size={16} className="text-emerald-700" />,
-                label: t("products.export"),
-                onClick: () => toast.info(t("products.export"), { description: t("start.comingSoon") }),
               },
               {
                 icon: treeOpen ? <PanelLeftClose size={16} className="text-stone-500" /> : <PanelLeftOpen size={16} className="text-stone-500" />,
@@ -332,21 +307,12 @@ export default function Products() {
           onCheckAll={(on) => setChecked(on ? new Set(rows.map((p) => p.id)) : new Set())}
           activeId={activeId}
           onActivate={setActiveId}
-          onOpen={(id) => setDialog({ product: products.find((p) => p.id === id) ?? null })}
+          onOpen={(id) => {
+            const product = products.find((p) => p.id === id);
+            if (product) setDialog({ product });
+          }}
         />
       </section>
-
-      {receiptOpen && (
-        <ReceiptDialog
-          items={toReceive}
-          branches={branches}
-          warehouses={warehouses}
-          suppliers={suppliers}
-          goldTypes={goldTypes}
-          onSave={saveReceipt}
-          onClose={() => setReceiptOpen(false)}
-        />
-      )}
 
       {dialog && (
         <ProductDialog
@@ -377,10 +343,6 @@ export default function Products() {
       {unitsOpen && <UnitsDialog onChanged={() => void load()} onClose={() => setUnitsOpen(false)} />}
     </div>
   );
-}
-
-function Count({ n }: { n: number }) {
-  return <span className="rounded-full bg-white/80 px-1.5 text-xs leading-[18px] font-bold tabular-nums ring-1 ring-current/20">{n}</span>;
 }
 
 interface MoreItem {

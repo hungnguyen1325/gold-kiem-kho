@@ -56,7 +56,7 @@ const monthStart = (offset = 0) => {
   const d = new Date();
   return new Date(d.getFullYear(), d.getMonth() + offset, 1);
 };
-const blank = (): Filters => ({ from: iso(monthStart()), to: today(), keyword: "", supplierId: "", warehouseId: "", groupId: "", product: "" });
+const blank = (): Filters => ({ from: today(), to: today(), keyword: "", supplierId: "", warehouseId: "", groupId: "", product: "" });
 
 /** Khoảng ngày bấm nhanh. */
 const RANGES = [

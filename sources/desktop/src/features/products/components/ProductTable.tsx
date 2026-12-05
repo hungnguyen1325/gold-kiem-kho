@@ -1,6 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import type { TFunction } from "i18next";
 import { PackageSearch } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import type { Column } from "../../../components/ui/DataTable";
+import useRowWindow, { SpacerRow } from "../../../components/ui/useRowWindow";
+import type { Cell } from "../../../libs/excel";
 import type { TranslationKeys } from "../../../libs/i18n";
 import { fmtExact, fmtMoney, fmtWeight } from "../../sales/lib/format";
 import type { GoldType } from "../../priceList/lib/types";
@@ -52,6 +56,34 @@ const COLS: { key: string; label: TranslationKeys; w?: number; align: "left" | "
 ];
 const ALIGN = { left: "text-left", center: "text-center", right: "text-right tabular-nums" };
 
+/** Cột khi xuất Excel: đúng thứ tự bảng; trọng lượng (chỉ) và tiền để dạng số. */
+export function productExcelColumns(t: TFunction, groups: ProductGroup[], units: Unit[], goldTypes: GoldType[]): Column<Product>[] {
+  const group = new Map(groups.map((g) => [g.id, g.name]));
+  const unit = new Map(units.map((u) => [u.id, u.name]));
+  const karat = new Map(goldTypes.map((g) => [g.id, g.code]));
+  const value: Record<string, (p: Product) => Cell> = {
+    code: (p) => p.code,
+    barcode: (p) => p.barcode,
+    name: (p) => p.name,
+    group: (p) => group.get(p.groupId),
+    unit: (p) => unit.get(p.unitId),
+    karat: (p) => karat.get(p.goldTypeId),
+    gold: (p) => p.goldWeight,
+    stone: (p) => p.stoneWeight,
+    total: (p) => p.totalWeight,
+    labor: (p) => p.laborFee,
+    stoneFee: (p) => p.stoneFee,
+    cost: (p) => p.purchasePrice,
+    capital: (p) => p.capitalCost,
+    price: (p) => p.sellPrice,
+    createdBy: (p) => p.createdBy,
+    updatedBy: (p) => p.updatedBy,
+    created: (p) => fmtDate(p.createdAt),
+    updated: (p) => fmtDate(p.updatedAt),
+  };
+  return COLS.map((c) => ({ key: c.key, header: t(c.label), render: () => null, excel: value[c.key] }));
+}
+
 // Ruled like a sheet: a line between every column (none after the last). One line of text per row.
 const grid = "border-r border-line/70 last:border-r-0";
 const th = "sticky top-0 z-10 border-b border-r border-line bg-ivory px-2 py-2 text-[11px] leading-tight font-semibold tracking-[0.04em] whitespace-nowrap text-stone-500 uppercase last:border-r-0";
@@ -69,7 +101,18 @@ export default function ProductTable({ rows, groups, goldTypes, units, checked, 
   }, [some]);
 
   const sum = (f: (p: Product) => number) => rows.reduce((s, p) => s + f(p), 0);
-  const groupName = (id: string) => groups.find((g) => g.id === id)?.name ?? "";
+  const names = useMemo(
+    () => ({
+      group: new Map(groups.map((g) => [g.id, g.name])),
+      unit: new Map(units.map((u) => [u.id, u.name])),
+      karat: new Map(goldTypes.map((g) => [g.id, g.code])),
+    }),
+    [groups, units, goldTypes],
+  );
+  const groupName = (id: string) => names.group.get(id) ?? "";
+  // Nhiều món: chỉ vẽ phần đang nhìn thấy.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const win = useRowWindow(scrollRef, rows.length);
   const width = 40 + COLS.reduce((s, c) => s + (c.w ?? 240), 0);
 
   const cell = (p: Product, key: string) => {
@@ -83,9 +126,9 @@ export default function ProductTable({ rows, groups, goldTypes, units, checked, 
       case "group":
         return <span className="text-stone-600">{groupName(p.groupId)}</span>;
       case "unit":
-        return <span className="text-stone-600">{units.find((u) => u.id === p.unitId)?.name}</span>;
+        return <span className="text-stone-600">{names.unit.get(p.unitId)}</span>;
       case "karat":
-        return <span className="font-semibold text-gold-deep">{goldTypes.find((g) => g.id === p.goldTypeId)?.code}</span>;
+        return <span className="font-semibold text-gold-deep">{names.karat.get(p.goldTypeId)}</span>;
       case "gold":
         return fmtWeight(p.goldWeight);
       case "stone":
@@ -143,7 +186,7 @@ export default function ProductTable({ rows, groups, goldTypes, units, checked, 
   return (
     <div className="relative min-h-0 flex-1">
       {/* overflow-scroll: both scroll bars always there to drag the sheet sideways and down. */}
-      <div className="absolute inset-0 overflow-scroll">
+      <div ref={scrollRef} className="absolute inset-0 overflow-scroll">
         <table style={{ minWidth: width }} className="h-full w-full table-fixed border-separate border-spacing-0 text-[13px]">
           <colgroup>
             <col className="w-10" />
@@ -171,7 +214,9 @@ export default function ProductTable({ rows, groups, goldTypes, units, checked, 
             </tr>
           </thead>
           <tbody>
-            {rows.map((p) => {
+            <SpacerRow height={win.padTop} span={COLS.length + 1} />
+            {rows.slice(win.start, win.end).map((p, i) => {
+              const index = win.start + i;
               const active = p.id === activeId;
               const on = checked.has(p.id);
               return (
@@ -190,10 +235,11 @@ export default function ProductTable({ rows, groups, goldTypes, units, checked, 
                     }
                     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                       e.preventDefault();
-                      const next = (e.key === "ArrowDown" ? e.currentTarget.nextElementSibling : e.currentTarget.previousElementSibling) as HTMLElement | null;
-                      if (next?.dataset.row) {
-                        next.focus();
-                        onActivate(next.dataset.row);
+                      const nextIndex = index + (e.key === "ArrowDown" ? 1 : -1);
+                      const next = rows[nextIndex];
+                      if (next) {
+                        win.focusRow(nextIndex, next.id);
+                        onActivate(next.id);
                       }
                     }
                   }}
@@ -221,6 +267,7 @@ export default function ProductTable({ rows, groups, goldTypes, units, checked, 
                 </tr>
               );
             })}
+            <SpacerRow height={win.padBottom} span={COLS.length + 1} />
 
             {/* Keeps the totals at the bottom of the panel when there are few rows. Plain: no column lines below the last row. */}
             <tr aria-hidden className="h-full">

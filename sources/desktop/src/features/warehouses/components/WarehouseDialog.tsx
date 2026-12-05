@@ -1,6 +1,6 @@
-import { useEffect, useId, useState } from "react";
-import { createPortal } from "react-dom";
+import { useId, useState } from "react";
 import { CircleAlert, Loader2, Warehouse as WarehouseIcon, X } from "lucide-react";
+import DialogWindow from "../../../components/win/DialogWindow";
 import { useTranslation } from "react-i18next";
 import FormSection from "../../../components/ui/FormSection";
 import { ApiError } from "../../../libs/api";
@@ -97,18 +97,13 @@ export default function WarehouseDialog({ branches, groups, warehouse, defaultBr
     }
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   const err = (k: FieldKey) => (submitted && errors[k] ? "border-red-400! bg-red-50! focus:ring-red-200!" : "");
   const lockedInput = "cursor-not-allowed bg-ivory! text-stone-500 focus:ring-0!";
   const firstError = submitted ? Object.values(errors).find(Boolean) : null;
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 backdrop-blur-[2px]">
+  return (
+    <DialogWindow title={isNew ? t("warehouses.dialog.new") : t("warehouses.dialog.edit", { code: warehouse.code })} width={720} onClose={onClose}>
+      {({ className, style, windowed }) => (
       <form
         role="dialog"
         aria-modal="true"
@@ -117,7 +112,8 @@ export default function WarehouseDialog({ branches, groups, warehouse, defaultBr
           e.preventDefault();
           void save();
         }}
-        className="animate-popover-in flex max-h-full w-[min(720px,100%)] flex-col overflow-hidden rounded-xl border border-line bg-paper shadow-[0_30px_80px_-24px_rgb(19_41_75/0.6)]"
+        style={style}
+        className={className}
       >
         <div className="flex shrink-0 items-center gap-3 border-b border-line px-5 py-3">
           <span className="flex size-9 items-center justify-center rounded-full bg-ink text-gold">
@@ -138,9 +134,11 @@ export default function WarehouseDialog({ branches, groups, warehouse, defaultBr
               </p>
             )}
           </div>
-          <button type="button" onClick={onClose} aria-label={t("warehouses.cancel")} className="rounded-md p-1.5 text-stone-400 hover:bg-ivory hover:text-ink">
-            <X size={18} />
-          </button>
+          {!windowed && (
+            <button type="button" onClick={onClose} aria-label={t("warehouses.cancel")} className="rounded-md p-1.5 text-stone-400 hover:bg-ivory hover:text-ink">
+              <X size={18} />
+            </button>
+          )}
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
@@ -199,15 +197,15 @@ export default function WarehouseDialog({ branches, groups, warehouse, defaultBr
                 />
               </Field>
               <Field label={t("warehouses.col.status")} htmlFor={`${id}-active`}>
-                <label htmlFor={`${id}-active`} className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-line bg-white px-2.5 text-sm">
+                <label htmlFor={`${id}-active`} className="flex min-h-9 min-w-0 cursor-pointer items-center gap-2 rounded-md border border-line bg-white px-2.5 py-1.5 text-sm leading-5">
                   <input
                     id={`${id}-active`}
                     type="checkbox"
                     checked={f.active}
                     onChange={(e) => set("active", e.target.checked)}
-                    className="size-4 accent-ink"
+                    className="size-4 shrink-0 accent-ink"
                   />
-                  {f.active ? t("warehouses.status.active") : t("warehouses.status.inactive")}
+                  <span className="min-w-0 break-words">{f.active ? t("warehouses.status.active") : t("warehouses.status.inactive")}</span>
                 </label>
               </Field>
             </div>
@@ -241,8 +239,8 @@ export default function WarehouseDialog({ branches, groups, warehouse, defaultBr
 
         <DialogFooter error={firstError ?? serverError} saving={saving} onClose={onClose} />
       </form>
-    </div>,
-    document.body,
+      )}
+    </DialogWindow>
   );
 }
 

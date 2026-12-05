@@ -20,13 +20,13 @@ interface WarehouseTableProps {
   noBranch: boolean;
 }
 
-/** "Danh sách kho, quầy" trên DataTable: chỉ khai báo cột. Kho ngừng hoạt động hiện mờ. */
-export default function WarehouseTable({ rows, branches, groups, activeId, onActivate, checked, onCheck, onCheckAll, noBranch }: WarehouseTableProps) {
+/** Cột của bảng kho, quầy (dùng cả khi xuất Excel). */
+export function useWarehouseColumns(branches: Branch[], groups: WarehouseGroup[]): Column<Warehouse>[] {
   const { t } = useTranslation();
   const branchOf = (w: Warehouse) => branches.find((b) => b.id === w.branchId);
   const groupName = (w: Warehouse) => groups.find((g) => g.id === w.groupId)?.name ?? "";
 
-  const columns: Column<Warehouse>[] = [
+  return [
     { key: "code", header: t("warehouses.col.code"), width: 120, sortValue: (w) => w.code, render: (w) => <span className="font-semibold tracking-wide">{w.code}</span> },
     {
       key: "name",
@@ -92,6 +92,12 @@ export default function WarehouseTable({ rows, branches, groups, activeId, onAct
       title: (w) => fmtDateTime(w.updatedAt),
     },
   ];
+}
+
+/** "Danh sách kho, quầy" trên DataTable: chỉ khai báo cột. Kho ngừng hoạt động hiện mờ. */
+export default function WarehouseTable({ rows, branches, groups, activeId, onActivate, checked, onCheck, onCheckAll, noBranch }: WarehouseTableProps) {
+  const { t } = useTranslation();
+  const columns = useWarehouseColumns(branches, groups);
 
   return (
     <DataTable
